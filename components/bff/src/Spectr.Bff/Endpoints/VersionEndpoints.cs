@@ -413,14 +413,20 @@ public static class VersionEndpoints
         if (row is null) return Results.NotFound();
 
         var key = row.FilePath;
+        // SPECTR Arrange: render objects must be collected BEFORE the delete
+        // cascades their rows away (arrange_* FKs cascade from song_versions).
+        var renderKeys = await ArrangeAccess.RenderKeysForVersionsAsync(db, [versionId], ct);
         db.SongVersions.Remove(row);
         await db.SaveChangesAsync(ct);
 
         // DeleteUnlessSharedAsync — a seeded demo version's FilePath can point
         // at the shared "audio/demo/" blob; never delete that out from under
         // every other seeded account.
-        try { await storage.DeleteUnlessSharedAsync(key, ct); }
-        catch { /* best-effort — version row is gone, orphaned file is harmless */ }
+        foreach (var k in renderKeys.Prepend(key))
+        {
+            try { await storage.DeleteUnlessSharedAsync(k, ct); }
+            catch { /* best-effort — version row is gone, orphaned file is harmless */ }
+        }
 
         return Results.NoContent();
     }

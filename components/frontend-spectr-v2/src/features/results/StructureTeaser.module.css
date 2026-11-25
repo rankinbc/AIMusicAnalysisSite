@@ -1,0 +1,50 @@
+/* Structure teaser on the report's default view (brief §8). `:global(.rdx)`
+   twins beat the `.rdx *` reset (memory: rdx-reset-beats-css-modules). */
+
+.teaser,
+:global(.rdx) .teaser {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.teaser:hover {
+  border-color: var(--border-2);
+  background: var(--card-hover);
+}
+
+.teaser:focus-visible {
+  outline: 1.5px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--yellow);
+  box-shadow: 0 0 8px var(--yellow);
+}
+
+.count {
+  color: var(--yellow);
+  font-weight: 600;
+}
+
+.go,
+:global(.rdx) .go {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--cyan);
+  white-space: nowrap;
+}

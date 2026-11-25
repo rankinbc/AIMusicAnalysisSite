@@ -22,6 +22,7 @@ import { AppWorkerHealthNotice } from '../features/health/AppWorkerHealthNotice'
 import { BuyCreditsProvider } from '../features/billing/BuyCreditsProvider';
 import { CreditBalanceChip } from '../features/billing/CreditBalanceChip';
 import { DevHealthDot } from '../features/health/DevHealthDot';
+import { useArrangeEnabled } from '../features/arrange/api';
 import { SpectrLogo } from '../ui/SpectrLogo';
 import { VerifyEmailBanner } from '../components/VerifyEmailBanner';
 import s from './_app/_appLayout.module.css';
@@ -58,6 +59,9 @@ function AppLayout() {
   // useGuestState() call shares the same ['me','guest'] query, no extra
   // fetch. The guest BANNER is mounted once in the root route (every page).
   const guest = useGuestState();
+  // Arrange PRP B8 — the top-level "Arrange" tab, behind arrange_enabled
+  // (always false for guests).
+  const arrangeEnabled = useArrangeEnabled();
 
   // Story 5.10 (UX-DR43) — global product shortcuts: ⌘K palette, ⌘U upload,
   // `?` sheet. Registered in the authed shell ONLY, so public/anon routes
@@ -131,6 +135,7 @@ function AppLayout() {
   const isLibraryActive = pathname === '/library' || pathname.startsWith('/songs');
   const isReportActive =
     pathname === '/reports' || pathname.includes('/results/');
+  const isArrangeActive = pathname === '/arrange' || pathname.startsWith('/arrange/');
 
   // Server-side credits_enabled kill switch: when off, everyone is premium and
   // the billing/usage/meter surfaces are meaningless — hide them. Missing
@@ -161,6 +166,11 @@ function AppLayout() {
           <Link to="/library" className={s.navTab} data-active={isLibraryActive}>
             Library
           </Link>
+          {arrangeEnabled && !guest.isGuest && (
+            <Link to="/arrange" className={`${s.navTab} ${s.navTabDesktop}`} data-active={isArrangeActive}>
+              Arrange
+            </Link>
+          )}
         </nav>
         )}
 

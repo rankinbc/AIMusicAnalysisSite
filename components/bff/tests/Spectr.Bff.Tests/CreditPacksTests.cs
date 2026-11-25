@@ -20,6 +20,17 @@ public sealed class CreditPacksTests(WebApplicationFactory<Program> f) : IClassF
         Assert.Equal(15, plans.Costs!.Specialist);
     }
 
+    // SPECTR Arrange — the per-message Arranger price flows into `costs.arrange`
+    // from the same CreditPricing resolution the charge site uses.
+    [SkippableFact]
+    public async Task Plans_Costs_Include_The_Arrange_Price()
+    {
+        await TestDb.RequireAsync(f);
+        var custom = f.WithWebHostBuilder(b => b.UseSetting("Credits:Prices:Arrange", "4"));
+        var plans = await custom.CreateClient().GetFromJsonAsync<PlansResponse>("/api/billing/plans");
+        Assert.Equal(4, plans!.Costs!.Arrange);
+    }
+
     // The config binder appends to a pre-populated list; configured packs must
     // REPLACE the defaults or the credits checkout would need Stripe prices for
     // packs the operator never configured.

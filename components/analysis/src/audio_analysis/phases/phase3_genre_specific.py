@@ -13,6 +13,18 @@ logger = logging.getLogger(__name__)
 # Per-genre scorers
 # ---------------------------------------------------------------------------
 
+
+def octave_fold(bpm: float, lo: float, hi: float) -> float:
+    """A beat tracker that locks onto half or double time reads a 138 BPM trance track as 69 or 276.
+    Once the genre is known, a read that lands in the genre's range after ×2 or ÷2 is that octave error,
+    not a slow trance track — score the folded tempo. Anything else is returned unchanged."""
+    if lo <= bpm <= hi or bpm <= 0:
+        return bpm
+    for f in (2.0, 0.5):
+        if lo <= bpm * f <= hi:
+            return bpm * f
+    return bpm
+
 def _trance_score(bands: dict, stereo_width: float, bpm: float) -> dict:
     sub_scores: dict[str, float] = {}
     notes: list[str] = []
@@ -29,6 +41,7 @@ def _trance_score(bands: dict, stereo_width: float, bpm: float) -> dict:
         notes.append("Widen stereo field — trance benefits from wide supersaws/pads")
 
     # BPM range adherence
+    bpm = octave_fold(bpm, 130.0, 150.0)
     bpm_score = 100.0 if 130.0 <= bpm <= 150.0 else max(0.0, 100.0 - abs(bpm - 140.0) * 5.0)
     sub_scores["bpm_adherence"] = bpm_score
     if bpm_score < 70.0:
@@ -51,6 +64,7 @@ def _house_score(bands: dict, stereo_width: float, bpm: float) -> dict:
         notes.append("Boost sub-bass and bass band energy for a fuller house groove")
 
     # BPM range
+    bpm = octave_fold(bpm, 120.0, 130.0)
     bpm_score = 100.0 if 120.0 <= bpm < 130.0 else max(0.0, 100.0 - abs(bpm - 125.0) * 8.0)
     sub_scores["bpm_adherence"] = bpm_score
     if bpm_score < 70.0:
@@ -79,6 +93,7 @@ def _techno_score(bands: dict, stereo_width: float, bpm: float) -> dict:
         notes.append("High-shelf cut above 10 kHz will tighten the techno sound")
 
     # BPM range
+    bpm = octave_fold(bpm, 130.0, 140.0)
     bpm_score = 100.0 if 130.0 <= bpm <= 140.0 else max(0.0, 100.0 - abs(bpm - 135.0) * 5.0)
     sub_scores["bpm_adherence"] = bpm_score
     if bpm_score < 70.0:
@@ -99,6 +114,7 @@ def _dnb_score(bands: dict, stereo_width: float, bpm: float) -> dict:
         notes.append("Boost sub-bass for a harder DnB low-end hit")
 
     # BPM range
+    bpm = octave_fold(bpm, 160.0, 180.0)
     bpm_score = 100.0 if 160.0 <= bpm <= 180.0 else max(0.0, 100.0 - abs(bpm - 170.0) * 5.0)
     sub_scores["bpm_adherence"] = bpm_score
     if bpm_score < 70.0:

@@ -82,6 +82,35 @@ are present. Three verdict specialists (`stem_balance`,
 two existing specialists (`frequency_collision`, `frequency_balance`)
 gracefully use the richer data when available.
 
+## arrange/ module — song maps + mix-only rearranging (added 2026-11-24)
+
+`audio_analysis.arrange` backs the SPECTR Arrange page (PRP `PRPs/archive/2026-11-25_arrange-m1-m3.md`). It is NOT a
+pipeline phase — the worker's `prepare_arrangement` / `render_arrangement` actors call it directly, so
+`run_pipeline` output is untouched. Plain dataclasses + dicts (no pydantic); the worker only calls the
+frozen API exported from `arrange/__init__.py`:
+
+```python
+from audio_analysis.arrange import (
+    prepare_song_map,     # mix → song map: grid, sections, cycle, energy, Structure-card checks
+    apply_overlay,        # user renames / best / locked → copy (never stored in the map)
+    original_order, normalize_order, build_cut_list,  # orders → cut list (OrderError = unit rule)
+    check_rules, new_breaks, proposal_stats,          # mix-only hard/soft rules, computed stats
+    render_cut_list,      # FLAC PCM_16 44.1 kHz stereo render + per-join scores
+    daw_plan, section_list_text,                      # Take-to-DAW steps + locator list
+)
+```
+
+- **Grid** (`grid.py`): TranceGen's comb tempo + two-pass kick straight-line fit + bass-chroma downbeat
+  (ported as-is; a generic beat tracker got the test song wrong by 46 BPM). `user_edits.grid` overrides.
+- **Sections** (`boundaries.py`): the lead is a checkerboard self-similarity novelty detector on per-bar
+  features (MFCC + chroma + rms dB + kick + hats), snapped to 8-bar lines; TranceGen's loudness grouping
+  is the second opinion. Names are neutral (A, B, C…); `kind_guess` only colours.
+- **Speed**: features run on a 22.05 kHz mono copy; LUFS and the render use the 44.1 kHz decode. An
+  8-minute mix preps in ~12–17 s warm (first call in a process adds ~15 s of numba JIT).
+- **Provisional constants**: `check_config.py` (Structure card) and `join_defaults.py` (crossfades,
+  ring-out, `ABRUPT_EXCESS`) — tune on the test set, bump `PREP_VERSION` / `RENDER_VERSION` on changes.
+- Tests: `pytest -q components/analysis/tests/arrange` (synthetic audio, no services, ~30–40 s).
+
 ## Pre-Demucs runbook (admin / one-off)
 
 Curated reference tracks in `data/reference_library/` are

@@ -16,6 +16,9 @@ tests/inspector) — nothing here may depend on a live Postgres.
 import os
 
 os.environ["DATABASE_URL"] = "postgresql+psycopg2://test:test@/spectr_test?host=/nonexistent-spectr-test-socket"
+# app.dramatiq_app loads components/worker/.env on import; a dev .env (USE_CLAUDE_CLI=1, LLM_* knobs)
+# must not leak into tests that run after test_actor_queues imports it.
+os.environ["SPECTR_SKIP_DOTENV"] = "1"
 
 # Same idea for Redis: actors bind to the GLOBAL broker when their module is
 # imported, and without one dramatiq builds a real RedisBroker on

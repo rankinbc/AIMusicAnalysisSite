@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Structure card on the report</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>@font-face{font-family:'Syne';font-style:normal;font-display:swap;font-weight:400 800;src:url('./assets/16c79f42be2d7d12d8910cbd89d306c4.woff2') format('woff2')}@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:100 800;src:url('./assets/985cea0cbc96caf80d04eecc868f7cca.woff2') format('woff2')}</style>
+<style>
+body{margin:0;background:#070a12}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-feature-settings:'tnum' on}
+.sec{box-sizing:border-box;height:34px;border-radius:6px;padding:4px 7px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden}
+.s-intro{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.13);color:#c0cad8}
+.s-groove{background:rgba(0,229,176,.06);border:1px solid rgba(0,229,176,.24);color:#7ee8cd}
+.s-breakdown{background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.36);color:#c4b5fd}
+.s-build{background:linear-gradient(90deg,rgba(0,229,176,.04),rgba(0,229,176,.17));border:1px solid rgba(0,229,176,.34);color:#7ee8cd}
+.s-drop{background:rgba(0,229,176,.17);border:1px solid rgba(0,229,176,.6);color:#00e5b0;box-shadow:0 0 14px rgba(0,229,176,.12)}
+.row{display:grid;grid-template-columns:14px 220px 190px minmax(0,1fr) 120px;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.05)}
+.cap{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.16em;color:#64748b;text-transform:uppercase}
+</style>
+</helmet>
+<div style="width: 1200px; box-sizing: border-box; padding: 32px; font-family: 'Syne', system-ui, sans-serif; color: #e2e8f4; background: #070a12; display: flex; flex-direction: column; gap: 14px; font-feature-settings: 'ss01' on, 'ss02' on">
+
+<span class="cap">On the report's default view, when a check is worth a look</span>
+<a href="#structure" style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #0f1828; border: 1px solid rgba(255,255,255,0.07); text-decoration: none; color: #c0cad8; font-size: 12.5px">
+<span style="width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px #fbbf24"></span>
+<span><b class="mono" style="color: #fbbf24; font-weight: 600">2</b> arrangement checks worth a look</span>
+<span class="mono" style="margin-left: auto; font-size: 10.5px; color: #00e5b0">Structure →</span></a>
+
+<span class="cap" style="margin-top: 14px">In the Track Analysis tab, under Mix translation</span>
+<div style="display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid rgba(255,255,255,0.07); margin-bottom: -2px">
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 9px 9px 0 0; border: 1px solid rgba(255,255,255,0.1); border-bottom-color: #0f1828; background: #0f1828; font-size: 13.5px; font-weight: 600; margin-bottom: -1px"><svg width="13" height="13" viewBox="0 0 22 22" fill="none" aria-hidden="true"><rect x="3" y="9" width="2.4" height="9" rx="1" fill="#e2e8f4"></rect><rect x="8" y="5" width="2.4" height="13" rx="1" fill="#e2e8f4"></rect><rect x="13" y="7" width="2.4" height="11" rx="1" fill="#e2e8f4"></rect></svg>Track Analysis</span>
+<span style="padding: 10px 16px; font-size: 13.5px; color: #64748b">Project</span>
+<span style="padding: 10px 16px; font-size: 13.5px; color: #64748b">Stems</span>
+<span style="padding: 10px 16px; font-size: 13.5px; color: #c0cad8">Notes</span>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 13.5px; color: #c0cad8">Findings <span class="mono" style="font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(251,146,60,0.12); color: #fb923c">145</span></span>
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 13.5px; color: #c0cad8">Actions <span class="mono" style="font-size: 10px; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.06); color: #c0cad8">124</span></span>
+<span style="padding: 10px 16px; font-size: 13.5px; color: #c0cad8">Improvement Plan</span>
+</div>
+<section id="structure" style="background: #0f1828; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,0.07)">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00e5b0; box-shadow: 0 0 8px #00e5b0"></span><span style="font-size: 13.5px; font-weight: 600">Structure</span></div>
+<span class="mono" style="font-size: 10px; color: #64748b">phase7.arrangement · <b style="color: #c0cad8; font-weight: 500">7:46 · 268 bars · 8 sections</b></span>
+</div>
+<div style="padding: 16px 18px 6px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; gap: 3px">
+<div class="sec s-intro" style="flex: 16 1 0"><span style="font-size: 10.5px; font-weight: 600">intro</span><span class="mono" style="font-size: 9px">16</span></div>
+<div class="sec s-groove" style="flex: 32 1 0"><span style="font-size: 10.5px; font-weight: 600">groove</span><span class="mono" style="font-size: 9px">32</span></div>
+<div class="sec s-breakdown" style="flex: 64 1 0"><span style="font-size: 10.5px; font-weight: 600">breakdown</span><span class="mono" style="font-size: 9px">64</span></div>
+<div class="sec s-build" style="flex: 16 1 0"><span style="font-size: 10.5px; font-weight: 600">build</span><span class="mono" style="font-size: 9px">16</span></div>
+<div class="sec s-drop" style="flex: 32 1 0"><span style="font-size: 10.5px; font-weight: 600">drop</span><span class="mono" style="font-size: 9px">32</span></div>
+<div class="sec s-groove" style="flex: 32 1 0"><span style="font-size: 10.5px; font-weight: 600">groove</span><span class="mono" style="font-size: 9px">32</span></div>
+<div class="sec s-drop" style="flex: 48 1 0"><span style="font-size: 10.5px; font-weight: 600">drop</span><span class="mono" style="font-size: 9px">48</span></div>
+<div class="sec s-intro" style="flex: 28 1 0; box-shadow: 0 0 0 1px rgba(251,191,36,0.55)"><span style="font-size: 10.5px; font-weight: 600">outro</span><span class="mono" style="font-size: 9px; color: #fbbf24">28</span></div>
+</div>
+<svg viewBox="0 0 1000 40" preserveAspectRatio="none" style="width: 100%; height: 34px; display: block" role="img" aria-label="Energy across the track">
+<polyline fill="none" stroke="#00e5b0" stroke-width="1.8" vector-effect="non-scaling-stroke" points="0,34 58,31 60,22 178,20 180,33 418,31 420,24 478,15 480,5 597,6 599,20 716,20 718,4 896,4 898,28 1000,34"></polyline>
+</svg>
+</div>
+<div style="padding: 0 18px 8px">
+<div class="row"><span style="width: 7px; height: 7px; border-radius: 50%; background: #fbbf24"></span><span style="font-size: 12.5px; font-weight: 600">Phrases on 16/32 bars</span><span class="mono" style="font-size: 12px">7 of 8 sections</span><span style="font-size: 12px; color: #c0cad8">The outro is 28 bars, so a DJ's phrase lands 4 bars early.</span><a href="#" class="mono" style="font-size: 10.5px; color: #00e5b0; text-decoration: none; text-align: right">Fix in Arrange ↗</a></div>
+<div class="row"><span style="width: 7px; height: 7px; border-radius: 50%; background: #fbbf24"></span><span style="font-size: 12.5px; font-weight: 600">DJ intro</span><span class="mono" style="font-size: 12px">16 bars · melody at 9</span><span style="font-size: 12px; color: #c0cad8">DJs usually want 32 bars of drums only to mix in.</span><a href="#" class="mono" style="font-size: 10.5px; color: #00e5b0; text-decoration: none; text-align: right">Fix in Arrange ↗</a></div>
+<div class="row"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34d399"></span><span style="font-size: 12.5px; font-weight: 600">First drop</span><span class="mono" style="font-size: 12px">bar 129 · 3:43</span><span style="font-size: 12px; color: #c0cad8">At the late edge of the usual range (bars 97–129).</span><span></span></div>
+<div class="row"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34d399"></span><span style="font-size: 12.5px; font-weight: 600">DJ outro</span><span class="mono" style="font-size: 12px">28 bars · drums only</span><span style="font-size: 12px; color: #c0cad8">Clean bed to mix out of.</span><span></span></div>
+<div class="row"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34d399"></span><span style="font-size: 12.5px; font-weight: 600">Breakdown → drop contrast</span><span class="mono" style="font-size: 12px">+7.2 dB</span><span style="font-size: 12px; color: #c0cad8">In range for classic trance.</span><span></span></div>
+<div class="row"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34d399"></span><span style="font-size: 12.5px; font-weight: 600">Length</span><span class="mono" style="font-size: 12px">7:46</span><span style="font-size: 12px; color: #c0cad8">In range (6–9 min).</span><span></span></div>
+</div>
+<div style="padding: 12px 18px; border-top: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: space-between">
+<span class="mono" style="font-size: 10px; color: #64748b">measured from the mix · no AI · no score</span>
+<a href="#" style="font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 7px; background: #00e5b0; color: #06151a; text-decoration: none">Open in Arrange ↗</a>
+</div>
+</section>
+
+<span class="cap" style="margin-top: 14px">States</span>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div style="background: #0f1828; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00e5b0"></span><span style="font-size: 13px; font-weight: 600">Structure</span><span class="mono" style="font-size: 10px; color: #64748b; margin-left: auto">Detecting sections…</span></div>
+<div style="display: flex; gap: 3px"><div style="flex: 2; height: 34px; border-radius: 6px; background: #11192a"></div><div style="flex: 4; height: 34px; border-radius: 6px; background: #141f34"></div><div style="flex: 3; height: 34px; border-radius: 6px; background: #11192a"></div><div style="flex: 5; height: 34px; border-radius: 6px; background: #141f34"></div></div>
+<div style="height: 9px; width: 70%; border-radius: 4px; background: #11192a"></div><div style="height: 9px; width: 55%; border-radius: 4px; background: #11192a"></div>
+</div>
+<div style="background: #0f1828; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 8px; align-self: start">
+<span style="width: 6px; height: 6px; border-radius: 50%; background: #64748b"></span><span style="font-size: 13px; font-weight: 600; color: #c0cad8">Structure</span><span style="font-size: 12px; color: #64748b; margin-left: 6px">No clear sections found in this mix.</span></div>
+<div style="background: #0f1828; border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #00e5b0"></span><span style="font-size: 13px; font-weight: 600">Structure</span><span class="mono" style="font-size: 10px; color: #64748b; margin-left: auto">house · 4 checks</span></div>
+<span style="font-size: 12px; color: #c0cad8; line-height: 1.5">Phrases, first drop, DJ intro and DJ outro only.</span>
+<span class="mono" style="font-size: 10px; color: #64748b; line-height: 1.5">Length and contrast ranges are tuned for trance, so they're hidden for this genre.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

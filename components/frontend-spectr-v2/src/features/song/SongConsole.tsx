@@ -23,6 +23,7 @@ import { SongEditDialog } from '../../components/SongEditDialog';
 import { UnifiedUploadDialog } from '../../components/UnifiedUploadDialog';
 import { showAnalysisDispatchError } from '../../components/verify-email';
 import { ReanalyzeWithReferenceDialog } from '../../features/references/ReanalyzeWithReferenceDialog';
+import { useArrangeEnabled } from '../arrange/api';
 import { hueFromId } from '../../ui/hueFromId';
 import { visualFromDto } from '../../ui/songVisualModel';
 
@@ -31,7 +32,7 @@ import { QuickPlayer } from './QuickPlayer';
 import { ScoreTrendCard } from './ScoreTrendCard';
 import { SongHeader } from './SongHeader';
 import { VersionList } from './VersionList';
-import { hasGamePlan } from './song-helpers';
+import { hasGamePlan, sortVersionsDesc } from './song-helpers';
 import { useQuickPlayer } from './useQuickPlayer';
 
 import styles from './SongConsole.module.css';
@@ -191,6 +192,15 @@ export function SongConsole({ songId }: SongConsoleProps) {
     [navigate],
   );
 
+  // Arrange PRP B8 — entry points behind the arrange_enabled flag.
+  const arrangeEnabled = useArrangeEnabled();
+  const onArrange = useCallback(
+    (versionId: string) => {
+      void navigate({ to: '/arrange/$versionId', params: { versionId }, search: {} });
+    },
+    [navigate],
+  );
+
   const onViewGamePlan = useCallback((versionId: string) => {
     setGamePlanVersionId(versionId);
   }, []);
@@ -272,6 +282,9 @@ export function SongConsole({ songId }: SongConsoleProps) {
   }
 
   // ── Screen: populated ─────────────────────────────────────────────────────
+  // The header's "Arrange" opens the CURRENT version (brief §2).
+  const headerArrangeVersionId =
+    (song.versions.find((v) => v.isCurrent) ?? sortVersionsDesc(song.versions)[0])?.id ?? null;
   return (
     <div className={styles.page}>
       <SongHeader
@@ -281,6 +294,9 @@ export function SongConsole({ songId }: SongConsoleProps) {
         onEdit={() => setEditOpen(true)}
         onAddVersion={() => setUploadOpen(true)}
         onArchive={() => setArchiveOpen(true)}
+        {...(arrangeEnabled && headerArrangeVersionId
+          ? { onArrange: () => onArrange(headerArrangeVersionId) }
+          : {})}
       />
 
       <QuickPlayer
@@ -308,6 +324,7 @@ export function SongConsole({ songId }: SongConsoleProps) {
         onOpenListen={onOpenListen}
         onViewGamePlan={onViewGamePlan}
         onDelete={onDelete}
+        {...(arrangeEnabled ? { onArrange } : {})}
         onEditLabel={onEditLabel}
         gamePlanIds={gamePlanIds}
       />

@@ -1,0 +1,202 @@
+/* Structure card (brief §8). Lives inside ReportView's `.rdx` root, whose
+   `.rdx *` reset zeroes margin/padding of single-class selectors — every
+   spacing rule below has a `:global(.rdx)` twin to out-rank it (memory:
+   rdx-reset-beats-css-modules; same pattern as SectionStrip.module.css). */
+
+.card,
+:global(.rdx) .card {
+  scroll-margin-top: calc(var(--topnav-h) + 12px);
+}
+
+.body,
+:global(.rdx) .body {
+  padding: 14px 16px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Phone: the strip keeps a readable width and scrolls sideways. */
+.stripScroll,
+:global(.rdx) .stripScroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 2px;
+}
+
+.stripInner,
+:global(.rdx) .stripInner {
+  min-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.energy {
+  display: block;
+  width: 100%;
+  height: 34px;
+}
+
+/* ── check rows ─────────────────────────────────────────────────────── */
+.rows,
+:global(.rdx) .rows {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px 8px;
+}
+
+.row,
+:global(.rdx) .row {
+  display: grid;
+  grid-template-columns: 14px minmax(150px, 220px) minmax(120px, 190px) minmax(0, 1fr) 120px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dotGreen {
+  background: var(--green);
+}
+
+.dotYellow {
+  background: var(--yellow);
+}
+
+.dotMuted {
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+}
+
+.name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.value {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.row[data-tone='yellow'] .value {
+  color: var(--yellow);
+}
+
+.note {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.fixCell {
+  text-align: right;
+}
+
+.fixLink {
+  font-size: 10.5px;
+  color: var(--cyan);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fixLink:hover {
+  color: var(--accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.genreNote,
+:global(.rdx) .genreNote {
+  margin: 0;
+  padding: 0 16px 10px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.foot,
+:global(.rdx) .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.footNote {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.openBtn,
+:global(.rdx) .openBtn {
+  padding: 6px 13px;
+  font-weight: 700;
+}
+
+/* ── detecting / empty ──────────────────────────────────────────────── */
+.skelLine,
+:global(.rdx) .skelLine {
+  height: 9px;
+  width: 70%;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: var(--card-2);
+}
+
+.skelShort,
+:global(.rdx) .skelShort {
+  width: 55%;
+  margin-bottom: 10px;
+}
+
+.emptyCard,
+:global(.rdx) .emptyCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+}
+
+.emptyTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.emptyNote,
+:global(.rdx) .emptyNote {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Rows stack on phones: dot + name + value on one line, note and the Fix
+   link below. */
+@media (max-width: 640px) {
+  .row,
+  :global(.rdx) .row {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .note,
+  .fixCell {
+    grid-column: 2 / -1;
+  }
+  .fixCell {
+    text-align: left;
+  }
+}

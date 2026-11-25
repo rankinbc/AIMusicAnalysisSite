@@ -11,6 +11,9 @@ interface SongHeaderProps {
   onEdit: () => void;
   onAddVersion: () => void;
   onArchive: () => void;
+  /** Arrange PRP B8 — open the current version in Arrange. Only passed when
+   *  the arrange_enabled flag is on for this user; absent → no button. */
+  onArrange?: (() => void) | undefined;
 }
 
 function fmtSaved(iso: string): string {
@@ -21,7 +24,7 @@ function fmtSaved(iso: string): string {
   }
 }
 
-export function SongHeader({ song, visual, hue, onEdit, onAddVersion, onArchive }: SongHeaderProps) {
+export function SongHeader({ song, visual, hue, onEdit, onAddVersion, onArchive, onArrange }: SongHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const versions = song.versions ?? [];
@@ -49,6 +52,9 @@ export function SongHeader({ song, visual, hue, onEdit, onAddVersion, onArchive 
           </div>
           <div className={styles.headerActions}>
             <button className="btn ghost sm" onClick={onEdit}>Edit</button>
+            {onArrange && (
+              <button className="btn ghost sm" onClick={onArrange}>Arrange</button>
+            )}
             <button className="btn primary sm" onClick={onAddVersion}>+ Add version</button>
             <div className={styles.headerMenuWrap}>
               <button className="btn ghost sm" onClick={handleMenuToggle} style={{ padding: '5px 8px' }}>⋯</button>

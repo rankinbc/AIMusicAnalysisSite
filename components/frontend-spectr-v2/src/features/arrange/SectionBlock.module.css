@@ -1,0 +1,143 @@
+/* Interactive stage block. Colours/shape come from SectionStrip.module.css
+   (kindClass + .block); this file only adds placement, interaction and the
+   change marker. */
+
+.slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  padding-right: 3px;
+  min-width: 0;
+}
+
+.block {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: filter 0.12s ease, opacity 0.12s ease;
+}
+
+.block:hover {
+  filter: brightness(1.18);
+}
+
+.block:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.dragging {
+  opacity: 0.45;
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--yellow);
+}
+
+.note {
+  margin-left: 5px;
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.tip {
+  z-index: 60;
+  background: var(--card-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  padding: 5px 9px;
+  font-size: 10.5px;
+  color: var(--text-2);
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.7);
+}
+
+/* Hover controls (edit / duplicate / remove) + the resize handle. */
+.controls {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.slot:hover .controls,
+.slot:focus-within .controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ctl {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border-2);
+  background: rgba(7, 10, 18, 0.82);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.ctl:hover {
+  color: var(--text);
+  border-color: rgba(226, 232, 244, 0.4);
+}
+
+.ctl:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.resize {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 1px;
+  width: 6px;
+  border-radius: 3px;
+  cursor: ew-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.slot:hover .resize {
+  background: rgba(226, 232, 244, 0.35);
+}
+
+.resizeTip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  white-space: nowrap;
+  z-index: 5;
+  background: var(--card-2);
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 10px;
+  color: var(--text);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block,
+  .controls {
+    transition: none;
+  }
+}

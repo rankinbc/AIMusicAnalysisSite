@@ -19,6 +19,7 @@ import { tiTime } from './track-info-helpers';
 import { LoudnessTimelineCard } from './panels/LoudnessTimelineCard';
 import { PunchCard } from './panels/PunchCard';
 import { StructureStrip } from './panels/StructureStrip';
+import { StructureCard } from './StructureCard';
 
 interface TrackInfoTabProps {
   phase1: Phase1Data | undefined;
@@ -33,6 +34,10 @@ interface TrackInfoTabProps {
   /** v4 ev2 deep-link: a frequency range whose overlapping tonal-balance bands
    *  glow when landing here from a finding's evidence row. */
   highlightBand?: [number, number] | null | undefined;
+  /** Arrange PRP A10 — the analysed version (null on anon reports → no
+   *  Structure card) and whether this viewer may start its prep. */
+  versionId?: string | null | undefined;
+  canPrepareStructure?: boolean | undefined;
 }
 
 const BANDS: { key: keyof Phase1Bands; label: string; hz: string; lo: number; hi: number }[] = [
@@ -70,6 +75,8 @@ export function TrackInfoTab({
   spectrogramUrl,
   waveformUrl,
   highlightBand,
+  versionId,
+  canPrepareStructure = false,
 }: TrackInfoTabProps) {
   void phase3;
   const structure = phase1?.structure;
@@ -95,6 +102,8 @@ export function TrackInfoTab({
       )}
       <TranslationCard phase9={phase9} />
       <StreamingReadiness phase1={phase1} />
+      {/* Arrange PRP A10 — measured structure, last in the stack (#structure). */}
+      <StructureCard versionId={versionId} canPrepare={canPrepareStructure} />
     </div>
   );
 }

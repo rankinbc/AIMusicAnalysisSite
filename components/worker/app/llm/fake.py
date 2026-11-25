@@ -79,8 +79,18 @@ def _fake_coach_mix_text() -> str:
     return json.dumps({"decisions": []})
 
 
+def _fake_arrange_text() -> str:
+    """Reply-only: the fake cannot know a song's section ids, so it never
+    proposes (a made-up order would just fail the unit rule). Tests that need
+    proposals monkeypatch ``complete_sync`` instead."""
+    return json.dumps({"reply": "[FAKE] Arranger placeholder.", "question": None,
+                       "proposal": None})
+
+
 def fake_response_text(*, purpose: str, prompt_slug: str | None) -> str:
     """Canned response text for one fake call."""
+    if purpose == "arrange":
+        return _fake_arrange_text()
     if purpose == "triage":
         return _fake_triage_text()
     if purpose == "coach":

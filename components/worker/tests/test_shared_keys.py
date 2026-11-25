@@ -22,5 +22,8 @@ class _Session:
 def test_account_deletion_never_collects_demo_audio_or_images():
     analysis = SimpleNamespace(job_id="j1", spectrogram_image_path="audio/demo/snapshot/spectrogram.webp",
                                waveform_image_path=None, waveform_peaks_path="audio/demo/snapshot/peaks.json")
-    s = _Session([[_v("audio/demo/snapshot/source.flac"), _v("audio/upload/j1/source.wav")], [analysis], []])
-    assert _collect_storage_keys(s, "uid") == ["audio/upload/j1/source.wav", "reports/j1.json"]
+    render = SimpleNamespace(storage_key="audio/arrange/v1/p1/r1.flac")  # SPECTR Arrange render
+    s = _Session([[_v("audio/demo/snapshot/source.flac"), _v("audio/upload/j1/source.wav")], [analysis], [],
+                  [render]])
+    assert _collect_storage_keys(s, "uid") == ["audio/upload/j1/source.wav", "reports/j1.json",
+                                               "audio/arrange/v1/p1/r1.flac"]

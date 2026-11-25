@@ -44,7 +44,8 @@ public sealed record CreditCostsDto(
     int CoachMix,
     int SignupGrant,
     int ProAnalysesMonthly,
-    int ProCoachMonthly);
+    int ProCoachMonthly,
+    int Arrange);
 
 // ── Story 2.2 — manage-subscription self-service wire shapes ──────────
 

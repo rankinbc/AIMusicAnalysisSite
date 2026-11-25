@@ -41,6 +41,7 @@ from aimusic_shared.models import (
 )
 
 from .db_sync import SessionFactory
+from .genre_hint import phase2_genre
 from .live_partial import make_phase_recorder, merge_running
 
 logger = logging.getLogger(__name__)
@@ -218,6 +219,10 @@ def analyze_audio_job(job_id: str) -> None:
         version_id = version.id if version is not None else None
         song_id = version.song_id if version is not None else None
         song_name = song.name if song is not None else None
+        # The upload form's genre hint ("Trance") overrides phase 2's BPM guess — a half-time
+        # tempo read (69 BPM for a 138 trance track) otherwise lands every trance upload in
+        # "other". Hints outside phase 2's vocabulary stay None so auto-detection still runs.
+        genre_hint = phase2_genre(song.genre_hint) if song is not None else None
 
         # Reference resolution: a saved library reference (job.reference_id) takes
         # precedence over the one-off reference uploaded with the version
@@ -387,6 +392,7 @@ def analyze_audio_job(job_id: str) -> None:
             als_file_path=als_abs,
             stem_paths=resolved_stems,
             stem_mode=stem_mode,
+            genre_hint=genre_hint,
             # Structure detection (~60-90 s allin1) is deferred off the critical
             # path; a background `detect_structure_job` fills Phase 7 in after.
             defer_structure=True,
@@ -566,8 +572,22 @@ def analyze_audio_job(job_id: str) -> None:
             _enqueue_structure_detection(user_id, version_id, analysis_id)
         except Exception:  # pragma: no cover — never fail a done analysis over this
             logger.warning("could not enqueue structure detection for job=%s", job_id, exc_info=True)
+        # SPECTR Arrange — one song map per version for the Structure card and
+        # the Arrange page, on its own `arrange` queue. Same guard as above
+        # (versioned, user-owned); best-effort, never fails the analysis.
+        try:
+            _enqueue_arrangement_prep(version_id)
+        except Exception:  # pragma: no cover — never fail a done analysis over this
+            logger.warning("could not enqueue arrangement prep for job=%s", job_id, exc_info=True)
 
     logger.info("analyze_audio_job: done job=%s", job_id)
+
+
+def _enqueue_arrangement_prep(version_id: uuid.UUID) -> None:
+    """Lazy import: arrange_actor imports LOCAL_ROOT from this module."""
+    from .arrange_actor import enqueue_prepare
+
+    enqueue_prepare(version_id)
 
 
 def _enqueue_structure_detection(

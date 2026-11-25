@@ -9,6 +9,8 @@ interface VersionRowMenuProps {
   onOpenListen: () => void;
   onViewGamePlan: () => void;
   onDelete: () => void;
+  /** Arrange PRP B8 — present only when the arrange_enabled flag is on. */
+  onArrange?: (() => void) | undefined;
 }
 
 /** Pure props — no hooks. Always renders all items so renderToStaticMarkup sees them. */
@@ -21,6 +23,7 @@ export function VersionRowMenu({
   onOpenListen,
   onViewGamePlan,
   onDelete,
+  onArrange,
 }: VersionRowMenuProps) {
   return (
     <div className={styles.rowMenu}>
@@ -31,6 +34,11 @@ export function VersionRowMenu({
       <button className={styles.menuItem} onClick={onOpenListen}>
         ▦ Open in Listen <span style={{ color: 'var(--violet)', marginLeft: 'auto' }}>↗</span>
       </button>
+      {onArrange && (
+        <button className={styles.menuItem} onClick={onArrange}>
+          ▤ Arrange this version <span style={{ color: 'var(--violet)', marginLeft: 'auto' }}>↗</span>
+        </button>
+      )}
       {hasGamePlan && (
         <button className={styles.menuItem} onClick={onViewGamePlan}>◉ View game plan</button>
       )}

@@ -19,7 +19,7 @@ Related docs (do not duplicate their content here):
 | Postgres 16 | Docker container | 5432 | `docker/docker-compose.yml` service `postgres` |
 | Redis 7 | Docker container (dramatiq broker) | 6379 | `docker/docker-compose.yml` service `redis` |
 | BFF | .NET 10 minimal API | 5000 | `components/bff/src/Spectr.Bff` — `dotnet run` |
-| Workers (×2) | Python dramatiq consumers: an **interactive** worker (`coach ai`, 4 threads) + an **analysis** (batch, 1 thread) worker — see problem #3b | none | `components/worker` — commands in section 4 |
+| Workers (×3) | Python dramatiq consumers: an **interactive** worker (`coach ai`, 4 threads), an **analysis** (batch, 1 thread) worker, and an **arrange** worker (`arrange`, 1 thread — Arrange song prep + proposal renders) — see problems #3b and #3c | none | `components/worker` — commands in section 4 |
 | Frontend v2 | Vite dev server (React 19) | 5174 | `components/frontend-spectr-v2` — `npm run dev` |
 | allin1 | One-shot `docker run` per track (structure detection) | none | image `allin1:latest` (built from `docker/allin1`) |
 | MinIO (optional) | S3-compatible storage, off by default | 9000/9001 | compose service `minio` |
@@ -124,13 +124,16 @@ dotnet ef database update --project src/Spectr.Data --startup-project src/Spectr
 cd components/bff/src/Spectr.Bff
 $env:ASPNETCORE_ENVIRONMENT='Development'; dotnet run
 
-# 4. Workers — TWO terminals, same split as prod (problem #3b). Always pass the
-#    full flags; short forms drop the queue set.
+# 4. Workers — THREE terminals, same split as prod (problems #3b, #3c). Always
+#    pass the full flags; short forms drop the queue set.
 cd components/worker
 python -m dramatiq app.dramatiq_app --processes 1 --threads 4 --queues coach ai ai-guest
-#    ...and in a second terminal:
+#    ...in a second terminal:
 cd components/worker
 python -m dramatiq app.dramatiq_app --processes 1 --threads 1 --queues analysis-paid analysis-free maintenance
+#    ...and in a third (Arrange prep + renders; seconds of CPU each):
+cd components/worker
+python -m dramatiq app.dramatiq_app --processes 1 --threads 1 --queues arrange
 
 # 5. Frontend (:5174)
 cd components/frontend-spectr-v2
@@ -189,13 +192,13 @@ Do all of these before declaring success — several failure modes look "up":
    `GET /api/health/full` (DB, Redis, storage, worker heartbeat).
    In the BFF boot log, eyeball `S3 configured: {bool}` and the resolved
    `Storage:LocalRoot` (must point at the repo's `data/`, not `components/data/`).
-3. **Workers**: there are TWO windows (`SPECTR Worker - interactive` and
-   `SPECTR Worker - analysis`). In each, find the single `Boot config:` line —
+3. **Workers**: there are THREE windows (`SPECTR Worker - interactive`,
+   `SPECTR Worker - analysis` and `SPECTR Worker - arrange`). In each, find the single `Boot config:` line —
    check redis host:port, the queues (the line lists every DECLARED queue; the
    window title + `--queues` decide what it consumes: `coach ai ai-guest` in one;
-   `analysis-paid`, `analysis-free`, `maintenance` in the other), and `storage_root=` (must be
+   `analysis-paid`, `analysis-free`, `maintenance` in another; `arrange` in the third), and `storage_root=` (must be
    the repo `data/` path — NEVER `/data` on a native run, problem #7). Process
-   check: 2 dramatiq masters + 2 `--multiprocessing-fork` children.
+   check: 3 dramatiq masters + 3 `--multiprocessing-fork` children.
 4. **Worker is CONSUMING, not just alive**: a fresh heartbeat does not prove
    consumption (problem #3). If jobs are queued, confirm the queue is draining:
 
@@ -203,6 +206,7 @@ Do all of these before declaring success — several failure modes look "up":
    docker compose -f docker/docker-compose.yml exec redis redis-cli LLEN dramatiq:analysis-paid
    docker compose -f docker/docker-compose.yml exec redis redis-cli LLEN dramatiq:analysis-free
    docker compose -f docker/docker-compose.yml exec redis redis-cli LLEN dramatiq:ai
+   docker compose -f docker/docker-compose.yml exec redis redis-cli LLEN dramatiq:arrange
    ```
 
    Numbers should trend to 0 within seconds. `GET /api/health/worker` reports
@@ -271,6 +275,17 @@ reboot** — point every consumer at `127.0.0.1` explicitly:
 - pytest: `DATABASE_URL=postgresql+psycopg2://u:p@127.0.0.1/test` and `REDIS_URL=redis://127.0.0.1:6379/0`.
 A reboot also clears the stray relay (like #2), but isn't required once
 everything points at IPv4.
+**Since 2026-11-25 `start-spectr.ps1` does the BFF half itself** (`Use-IPv4Infra`): unless you exported
+them, it sets `ConnectionStrings__Postgres` (appsettings' string with `Host=127.0.0.1`) and
+`Redis__ConnectionString=127.0.0.1:6379` for `dotnet ef database update` and the BFF window. Before
+that, every launch on this machine logged "dotnet ef database update failed … The operation has timed
+out", and a BFF started with `localhost` could exit during boot. The worker still reads its own `.env`.
+
+**Related launcher fix (same day): stale Vite servers.** `Get-NetTCPConnection` can miss Vite's `[::1]`
+listener, so the stop step said "Frontend: nothing running" while one was serving, and each new Vite
+started on :5175, :5176, … (five stale ones were found), outside the BFF's CORS allow-list. Stop-Apps
+now also kills `node … frontend-spectr-v2 … viteinite.js` by command line (vitest is untouched), and
+`Spectr.Bff.exe` by image name.
 
 ### #2d Docker engine gone mid-session: `docker-desktop` WSL distro `Stopped`, Docker Desktop still open — restart Docker, no reboot
 Seen THREE times on 2026-09-20 (21:13, 22:31, 23:04 local). Symptoms: everything that needs Postgres/Redis hangs or times out
@@ -415,6 +430,30 @@ behind a busy all-queues worker without killing its job: start the interactive
 worker, then `RPUSH dramatiq:coach <message_id>` for each id in
 `HKEYS dramatiq:coach.msgs` — `coach_reply` is idempotent (a second delivery
 no-ops on `status != 'pending'`).
+
+### #3c Arrange stuck on "Getting your song ready…" / proposal row shimmers forever
+Arrange's DSP (`prepare_arrangement` — grid, sections, energy per version, and
+`render_arrangement` — one FLAC per proposal) rides its own `arrange` queue,
+consumed ONLY by the one-thread `SPECTR Worker - arrange` window (prod:
+`worker-arrange`). It is deliberately not on the analysis pool (it would wait
+minutes behind an analysis + allin1 run) nor the interactive pool (it would
+hold threads meant for chat). If that window is closed or half-dead (#3), every
+prep stays `pending` (`arrange_preps.status`) and proposals stay `pending` /
+`rendering`, while the Arranger chat itself (`run_arranger`, on `ai`) still
+replies. Diagnose: `LLEN dramatiq:arrange` > 0 and not draining. Fix: restart
+the stack (or just that worker with the section-4 command). Both actors are
+idempotent per row, and their give-up hooks fail a timed-out row instead of
+leaving it in progress.
+
+**Arranger reply takes minutes in dev (`USE_CLAUDE_CLI=1`).** The CLI
+transport runs every LLM call in the process one at a time (`_cli_lock` in
+`llm/gateway.py`). So an Arranger turn sent while a report's specialists are
+running waits behind each of them (30–130 s apiece). One turn can also make
+two calls (rule/schema retry). Seen 2026-11-24: a turn took ~4 min, and with
+the original 180 s actor limit it timed out ("Arranging is unavailable right
+now"). The limit is now `2 × TIMEOUT_S + 180 s`. Prod uses the API with
+parallel calls and is not affected. The worker run log line
+`run_arranger …: retrying — <rule>` says why a turn needed a second call.
 
 ### #4 Uploads stuck at `pending`, empty `final_json` → worker not running
 If a new job sits at `status: pending`, `current_phase: ""`, the worker is down

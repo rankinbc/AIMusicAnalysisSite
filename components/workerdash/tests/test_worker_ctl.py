@@ -88,7 +88,21 @@ def test_probe_flags_a_missing_fork_even_when_another_worker_is_whole(monkeypatc
         "python.exe -m dramatiq app.dramatiq_app --queues coach",
         "python.exe -c from multiprocessing.spawn import spawn_main --multiprocessing-fork",
         "python.exe -m dramatiq app.dramatiq_app --queues analysis-paid analysis-free maintenance",
+        "python.exe -m dramatiq app.dramatiq_app --queues arrange",
+        "python.exe -c from multiprocessing.spawn import spawn_main --multiprocessing-fork",
     ])
     monkeypatch.setattr(worker_ctl, "_ps", lambda s: lines)
     p = worker_ctl.probe()
     assert p["master"] is True and p["fork"] is False  # → derive_status: half-dead
+
+
+def test_arrange_pool_is_its_own_one_thread_worker(tmp_path, monkeypatch):
+    """SPECTR Arrange DSP must not share the batch analysis worker (a prep
+    queued behind a long analysis leaves "Getting your song ready…" spinning)."""
+    from workerdash import worker_ctl
+    assert ("arrange",) in worker_ctl.WORKER_POOLS
+    assert worker_ctl.pool_threads(("arrange",)) == 1
+    scripts = []
+    monkeypatch.setattr(worker_ctl, "_ps", lambda s: scripts.append(s) or "")
+    worker_ctl.restart(str(tmp_path))
+    assert any(s.rstrip('"').endswith("--threads 1 --queues arrange") for s in scripts)

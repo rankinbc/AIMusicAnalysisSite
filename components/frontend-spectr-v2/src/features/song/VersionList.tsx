@@ -19,6 +19,8 @@ interface VersionListProps {
   onOpenListen: (id: string) => void;
   onViewGamePlan?: (id: string) => void;
   onDelete: (id: string) => void;
+  /** Arrange PRP B8 — "Arrange this version"; absent when the flag is off. */
+  onArrange?: ((id: string) => void) | undefined;
   onEditLabel: (id: string, label: string) => Promise<void>;
   statusMap?: Record<string, { status: VStatus; progress?: number }>;
   gamePlanIds?: ReadonlySet<string>;
@@ -38,6 +40,7 @@ export function VersionList({
   onOpenListen,
   onViewGamePlan,
   onDelete,
+  onArrange,
   onEditLabel,
   statusMap,
   gamePlanIds,
@@ -86,6 +89,7 @@ export function VersionList({
               onOpenListen={() => onOpenListen(version.id)}
               onViewGamePlan={() => onViewGamePlan?.(version.id)}
               onDelete={() => onDelete(version.id)}
+              {...(onArrange ? { onArrange: () => onArrange(version.id) } : {})}
             />
           );
 

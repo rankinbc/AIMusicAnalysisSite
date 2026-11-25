@@ -15,7 +15,7 @@ public sealed class CreditPricingTests
     public void Defaults_When_No_Config_And_No_Flags()
     {
         var p = CreditPricing.Resolve(Cfg(), new Dictionary<string, string>());
-        Assert.Equal(new CreditPrices(100, 15, 5, 5, 500, 15), p);
+        Assert.Equal(new CreditPrices(100, 15, 5, 5, 500, 15, 3), p);
     }
 
     [Fact]
@@ -42,6 +42,17 @@ public sealed class CreditPricingTests
     {
         var p = CreditPricing.Resolve(Cfg(), new Dictionary<string, string> { ["credit_cost_coach_mix"] = raw });
         Assert.Equal(5, p.CoachMix);
+    }
+
+    // SPECTR Arrange — per Arranger message: flag `credit_cost_arrange` (seeded 3),
+    // overridable by config `Credits:Prices:Arrange`.
+    [Fact]
+    public void Arrange_Price_Resolves_Config_Then_Flag_Then_Default()
+    {
+        Assert.Equal(3, CreditPricing.Resolve(Cfg(), new Dictionary<string, string>()).Arrange);
+        var flags = new Dictionary<string, string> { ["credit_cost_arrange"] = "7" };
+        Assert.Equal(7, CreditPricing.Resolve(Cfg(), flags).Arrange);
+        Assert.Equal(2, CreditPricing.Resolve(Cfg(("Credits:Prices:Arrange", "2")), flags).Arrange);
     }
 
     [Fact]

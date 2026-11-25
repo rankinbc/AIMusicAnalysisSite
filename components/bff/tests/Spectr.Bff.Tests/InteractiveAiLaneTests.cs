@@ -24,6 +24,18 @@ public sealed class InteractiveAiLaneTests
         // components/worker/app/dramatiq_app.py broker.declare_queue("ai-guest")
         => Assert.Equal("ai-guest", DramatiqQueues.AiGuest);
 
+    // SPECTR Arrange: the Arranger LLM call (run_arranger) is interactive AI work
+    // on `ai`; its DSP (prepare/render) is on its own `arrange` lane — never on
+    // the interactive pool. End-to-end enqueue assertions: ArrangeMessagesTests
+    // / ArrangeMapTests.
+    [Fact]
+    public void Arrange_Dsp_Lane_Is_Separate_From_The_Interactive_Pools()
+    {
+        Assert.Equal("arrange", DramatiqQueues.Arrange);
+        Assert.NotEqual(DramatiqQueues.Ai, DramatiqQueues.Arrange);
+        Assert.NotEqual(DramatiqQueues.Coach, DramatiqQueues.Arrange);
+    }
+
     [Fact]
     public void Real_User_Interactive_Work_Rides_The_Ai_Lane()
     {

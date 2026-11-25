@@ -99,7 +99,7 @@ public static class BillingEndpoints
             CreditsEnabled: creditsEnabled,
             SignupBonusCredits: signupBonus,
             Costs: new CreditCostsDto(prices.Analysis, prices.Specialist, prices.CoachMessage,
-                prices.CoachMix, prices.SignupGrant, prices.ProAnalysesMonthly, proCoach)));
+                prices.CoachMix, prices.SignupGrant, prices.ProAnalysesMonthly, proCoach, prices.Arrange)));
     }
 
     // A Stripe refusal (bad price id, API-version/config error, rate limit…)

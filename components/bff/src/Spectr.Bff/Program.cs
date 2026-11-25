@@ -132,7 +132,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 // query-param JWT path. The token still flows through
                 // the same JwtBearer pipeline; we just limit WHERE it's
                 // accepted in lieu of an Authorization header.
-                if (path.StartsWith("/api/versions/", StringComparison.OrdinalIgnoreCase)
+                // SPECTR Arrange: proposal renders (/api/arrange/proposals/{id}/audio)
+                // feed the same <audio> element pattern as the original stream.
+                if ((path.StartsWith("/api/versions/", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith("/api/arrange/proposals/", StringComparison.OrdinalIgnoreCase))
                     && path.EndsWith("/audio", StringComparison.OrdinalIgnoreCase))
                 {
                     var t = ctx.Request.Query["t"].ToString();
@@ -304,6 +307,8 @@ builder.Services.AddScoped<CoachCapService>();
 // Task D6 — guest quotas (one upload, one analysis, global fail-closed arm).
 // Scoped: depends on the per-request AppDbContext + EntitlementService.
 builder.Services.AddScoped<GuestLimits>();
+// SPECTR Arrange — arrange_enabled flag resolution (D4) over the 60 s flag cache.
+builder.Services.AddScoped<ArrangeAccess>();
 
 // ── Listen V3 · PRP-0 spine primitives ──────────────────────────────────────
 // Redis rate limiter. No DB — Redis + interface only.
@@ -614,6 +619,7 @@ api.MapHealthEndpoints();
 api.MapAccountEndpoints();       // story 4.6 — /api/me/export + /api/me/delete
 api.MapAdminEndpoints();         // story 10.5 — /api/admin/* (X-Admin-Key elevated auth)
 api.MapEventEndpoints();         // F1b — POST /api/events (first-party analytics, write-only)
+api.MapArrangeEndpoints();       // SPECTR Arrange — /api/arrange/* + /api/versions/{id}/arrange*
 app.MapEmailWebhookEndpoints();  // story 4.2 — POST /api/email/webhook (svix-verified)
 
 // Story 6.1: the legacy root status JSON (v1 FastAPI habit) is replaced by the

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Arranger mascot</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: {{px}}; height: {{px}}; display: block">
+<svg viewBox="0 0 80 80" width="100%" height="100%" role="img" aria-label="The Arranger" style="display: block; filter: {{glow}}">
+<defs>
+<linearGradient id="arr-helmet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151f3d"></stop><stop offset="0.5" stop-color="#0d1427"></stop><stop offset="1" stop-color="#070a12"></stop></linearGradient>
+<linearGradient id="arr-visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a78bfa"></stop><stop offset="0.5" stop-color="#2f6bff"></stop><stop offset="1" stop-color="#2f6bff" stop-opacity="0.5"></stop></linearGradient>
+<radialGradient id="arr-cheek" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#2f6bff" stop-opacity="0.5"></stop><stop offset="1" stop-color="#2f6bff" stop-opacity="0"></stop></radialGradient>
+</defs>
+<path d="M9 34 C9 7 71 7 71 34" fill="none" stroke="rgba(47,107,255,0.6)" stroke-width="1.8" stroke-linecap="round"></path>
+<rect x="36" y="6" width="8" height="3.5" rx="1" fill="#11192a" stroke="rgba(47,107,255,0.6)" stroke-width="0.8"></rect>
+<circle cx="40" cy="7.75" r="1" fill="#2f6bff"><animate attributeName="opacity" values="0.4;1;0.4" dur="1.4s" repeatCount="indefinite"></animate></circle>
+<path d="M16 22 Q16 15 23 15 L57 15 Q64 15 64 22 L66 46 Q66 59 55 65 L40 70 L25 65 Q14 59 14 46 Z" fill="url(#arr-helmet)" stroke="rgba(47,107,255,0.5)" stroke-width="1.4" stroke-linejoin="round"></path>
+<circle cx="25" cy="20.5" r="1.2" fill="rgba(47,107,255,0.7)"></circle><circle cx="55" cy="20.5" r="1.2" fill="rgba(47,107,255,0.7)"></circle>
+<rect x="3" y="30" width="11" height="21" rx="2.5" fill="#11192a" stroke="rgba(47,107,255,0.55)" stroke-width="1.1"></rect>
+<circle cx="8.5" cy="40.5" r="3.6" fill="none" stroke="rgba(47,107,255,0.45)" stroke-width="0.8"></circle><circle cx="8.5" cy="40.5" r="1.6" fill="#2f6bff"></circle>
+<rect x="66" y="30" width="11" height="21" rx="2.5" fill="#11192a" stroke="rgba(167,139,250,0.55)" stroke-width="1.1"></rect>
+<circle cx="71.5" cy="40.5" r="3.6" fill="none" stroke="rgba(167,139,250,0.45)" stroke-width="0.8"></circle><circle cx="71.5" cy="40.5" r="1.6" fill="#a78bfa"></circle>
+<rect x="17" y="28" width="46" height="17" rx="5" fill="#050a1a" stroke="url(#arr-visor)" stroke-width="1.4"></rect>
+<circle cx="25" cy="36.5" r="2" fill="#2f6bff"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" begin="0s" repeatCount="indefinite"></animate></circle>
+<circle cx="31" cy="36.5" r="2" fill="#2f6bff"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" begin="0.2s" repeatCount="indefinite"></animate></circle>
+<circle cx="37" cy="36.5" r="2" fill="#2f6bff"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" begin="0.4s" repeatCount="indefinite"></animate></circle>
+<circle cx="43" cy="36.5" r="2" fill="#a78bfa"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" begin="0.6s" repeatCount="indefinite"></animate></circle>
+<circle cx="49" cy="36.5" r="2" fill="#2f6bff"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" begin="0.8s" repeatCount="indefinite"></animate></circle>
+<circle cx="55" cy="36.5" r="2" fill="#2f6bff"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" begin="1.0s" repeatCount="indefinite"></animate></circle>
+<ellipse cx="21" cy="52" rx="3" ry="3.4" fill="url(#arr-cheek)"></ellipse><ellipse cx="59" cy="52" rx="3" ry="3.4" fill="url(#arr-cheek)"></ellipse>
+<rect x="30" y="53" width="20" height="8" rx="4" fill="#050a1a" stroke="rgba(47,107,255,0.4)" stroke-width="0.9"></rect>
+<circle cx="34" cy="57" r="0.9" fill="rgba(47,107,255,0.7)"></circle><circle cx="38" cy="57" r="0.9" fill="rgba(47,107,255,0.7)"></circle><circle cx="42" cy="57" r="0.9" fill="rgba(47,107,255,0.7)"></circle><circle cx="46" cy="57" r="0.9" fill="rgba(47,107,255,0.7)"></circle>
+<circle cx="40" cy="66.5" r="1.3" fill="rgba(47,107,255,0.8)"></circle>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"int","default":160,"min":16,"max":400},"glow":{"editor":"boolean","default":true},"$preview":{"width":160,"height":160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Number(this.props.size ?? 160);
+    const g = this.props.glow ?? true;
+    return { px: s + 'px', glow: g ? 'drop-shadow(0 0 18px rgba(47,107,255,0.4))' : 'none' };
+  }
+}
+</script>
+</body>
+</html>

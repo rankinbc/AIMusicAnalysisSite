@@ -31,9 +31,13 @@ Get-CimInstance Win32_Process -Filter "Name='python.exe'" |
 # several threads (a coach reply never waits behind a 60 s specialist); the
 # batch pool stays at one (Demucs/librosa memory profile). Prod runs `ai-guest`
 # as its own one-thread worker (worker-guest-ai); dev folds it in here.
+# SPECTR Arrange DSP (`arrange`: prepare_arrangement / render_arrangement) is a
+# third one-thread pool, like prod worker-arrange, so a song-map prep never
+# waits behind a long analysis.
 WORKER_POOLS: tuple[tuple[str, ...], ...] = (
     ("coach", "ai", "ai-guest"),
     ("analysis-paid", "analysis-free", "maintenance"),
+    ("arrange",),
 )
 INTERACTIVE_THREADS = 4
 
@@ -66,7 +70,7 @@ def probe() -> dict:
     except Exception:
         return {"master": False, "fork": False}
     # One master + one fork PER pool. Counting (not any()) matters now that
-    # there are two workers: a whole coach worker must not mask a batch worker
+    # there are several workers: a whole coach worker must not mask a batch worker
     # whose fork died (half-dead), or a pool that is missing entirely.
     masters = sum(1 for line in lines if "dramatiq" in (line or ""))
     forks = sum(1 for line in lines if "multiprocessing" in (line or ""))

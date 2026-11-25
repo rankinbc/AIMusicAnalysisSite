@@ -1,0 +1,359 @@
+/* Arrange page shell (brief §3): a full-width workspace that never scrolls.
+   Top bar / stage (~70 %) + chat (~30 %); the stage scrolls inside itself. */
+
+.page {
+  box-sizing: border-box;
+  height: calc(100dvh - var(--topnav-h) - var(--guest-banner-h, 0px));
+  min-height: 560px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 24px 16px;
+  background-image:
+    radial-gradient(ellipse 90% 45% at 50% -10%, rgba(0, 229, 176, 0.05) 0%, transparent 65%),
+    linear-gradient(rgba(255, 255, 255, 0.013) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.013) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(340px, 3fr);
+  gap: 12px;
+}
+
+.stageCol,
+.chatCol {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Top bar ── */
+.topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+
+.back {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--text);
+  border-color: var(--border-2);
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.versionChip {
+  flex-shrink: 0;
+}
+
+.badges {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.badge {
+  cursor: pointer;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.badgeSuffix {
+  color: var(--muted);
+}
+
+.facts {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.historyChip {
+  color: var(--text);
+}
+
+.history {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.popover {
+  z-index: 60;
+  max-width: 320px;
+  background: var(--card-2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  box-shadow: 0 14px 40px -14px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popoverText {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.popoverNote {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.popoverLinks {
+  display: flex;
+  gap: 6px;
+}
+
+/* ── Stage-area state cards (preparing / no sections / loading) ── */
+.stateCard {
+  flex: 1;
+  min-height: 0;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+}
+
+.stateTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.stateText {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  max-width: 560px;
+  line-height: 1.5;
+}
+
+.stateMeta {
+  margin: 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.progress {
+  position: relative;
+  height: 3px;
+  max-width: 420px;
+  border-radius: 2px;
+  background: var(--card-hover);
+  overflow: hidden;
+}
+
+.progress span {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--cyan);
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .progress span {
+    animation: progressSlide 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes progressSlide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+/* ── Whole-page notices (error / disabled / not analyzed / narrow) ── */
+.notice {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.noticeTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.noticeMeta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 6px;
+}
+
+.noticeText {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.backText {
+  font-size: 12.5px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.backText:hover {
+  color: var(--text);
+}
+
+.narrowStrip {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.narrowStrip > div {
+  min-width: 560px;
+}
+
+/* ── Skeletons ── */
+.skelBar {
+  min-height: 52px;
+}
+
+.skel {
+  display: block;
+  border-radius: 6px;
+  background: var(--card-2);
+}
+
+.skelTitle {
+  width: 220px;
+  height: 18px;
+}
+
+.skelPill {
+  width: 140px;
+  height: 18px;
+  border-radius: 999px;
+}
+
+.skelEnergy {
+  height: 48px;
+}
+
+/* ── Chat placeholder until the session loads (FE-A's ArrangerChat replaces it) ── */
+.chatSkeleton {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: linear-gradient(180deg, var(--chat-panel-top) 0%, var(--chat-panel-bottom) 120px);
+  border: 1px solid var(--chat-panel-border);
+  border-radius: var(--radius);
+}
+
+.chatSkelLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--arranger-text);
+  font-weight: 700;
+}
+
+.chatDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--arranger);
+  box-shadow: 0 0 7px var(--arranger);
+}
+
+.chatSkelThread {
+  flex: 1;
+  border-radius: 10px;
+  border: 1px solid var(--chat-well-border);
+  background: var(--bg);
+}
+
+.chatSkelChips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chatSkelChip {
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  opacity: 0.55;
+}

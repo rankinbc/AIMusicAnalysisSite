@@ -26,6 +26,7 @@ import { hueFromId } from '../../ui/hueFromId';
 import { formatRelative } from '../../ui/relativeTime';
 import { SongVisual } from '../../ui/SongVisual';
 import { visualFromDto } from '../../ui/songVisualModel';
+import { useArrangeEnabled } from '../arrange/api';
 import s from '../../routes/_app/library.module.css';
 import {
   aggregateTags,
@@ -46,6 +47,8 @@ interface SongActions {
   onArchive: (song: SongDto) => void;
   onDelete: (song: SongDto) => void;
   onToggleTag: (name: string) => void;
+  /** Arrange PRP B8 — set only when the arrange_enabled flag is on. */
+  onArrange?: ((song: SongDto) => void) | undefined;
 }
 
 const stop = (e: MouseEvent) => e.stopPropagation();
@@ -109,6 +112,7 @@ function SongMenu({
   onAddVersion,
   onArchive,
   onDelete,
+  onArrange,
 }: {
   song: SongDto;
   onOpen: () => void;
@@ -116,6 +120,8 @@ function SongMenu({
   onAddVersion: () => void;
   onArchive: () => void;
   onDelete: () => void;
+  /** Opens the song's current version in Arrange (flag-gated by the caller). */
+  onArrange?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -193,6 +199,11 @@ function SongMenu({
             >
               <span className={s.miIco}>＋</span> Add version
             </button>
+            {onArrange && song.versions.length > 0 && (
+              <button type="button" className={s.menuItem} role="menuitem" onClick={item(onArrange)}>
+                <span className={s.miIco}>▤</span> Arrange
+              </button>
+            )}
             <div className={s.menuSep} />
             <button type="button" className={s.menuItem} role="menuitem" onClick={item(onArchive)}>
               <span className={s.miIco}>↧</span> {song.archivedAt ? 'Unarchive' : 'Archive'}
@@ -322,6 +333,7 @@ function SongCard({
               onAddVersion={() => actions.onAddVersion(song)}
               onArchive={() => actions.onArchive(song)}
               onDelete={() => actions.onDelete(song)}
+              {...(actions.onArrange ? { onArrange: () => actions.onArrange?.(song) } : {})}
             />
           </div>
         </div>
@@ -486,6 +498,7 @@ function SongRow({ song, actions }: { song: SongDto; actions: SongActions }) {
           onAddVersion={() => actions.onAddVersion(song)}
           onArchive={() => actions.onArchive(song)}
           onDelete={() => actions.onDelete(song)}
+          {...(actions.onArrange ? { onArrange: () => actions.onArrange?.(song) } : {})}
         />
       </div>
     </div>
@@ -510,6 +523,8 @@ export function SongsLibrarySection() {
 
   const archive = useArchiveSong();
   const restore = useRestoreSong();
+  const arrangeEnabled = useArrangeEnabled();
+  const navigate = useNavigate();
   const del = useDeleteSong();
 
   const list = useMemo(() => songs ?? [], [songs]);
@@ -550,6 +565,15 @@ export function SongsLibrarySection() {
     onArchive: (song) => void handleArchive(song),
     onDelete: setDeleteSong,
     onToggleTag: toggleTag,
+    // Arrange PRP B8 — the song's CURRENT version (brief §2).
+    ...(arrangeEnabled
+      ? {
+          onArrange: (song: SongDto) => {
+            const v = latestVersion(song);
+            if (v) void navigate({ to: '/arrange/$versionId', params: { versionId: v.id }, search: {} });
+          },
+        }
+      : {}),
   };
 
   if (isLoading) {

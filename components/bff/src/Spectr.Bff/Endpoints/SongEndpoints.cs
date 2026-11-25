@@ -259,6 +259,8 @@ public static class SongEndpoints
             if (!string.IsNullOrEmpty(v.ReferencePath)) blobKeys.Add(v.ReferencePath!);
             foreach (var key in ExtractStemKeys(v.StemPathsRaw, v.StemPaths)) blobKeys.Add(key);
         }
+        // SPECTR Arrange renders — collected before the version delete cascades their rows.
+        foreach (var key in await ArrangeAccess.RenderKeysForVersionsAsync(db, versionIds, ct)) blobKeys.Add(key);
 
         // analyses tied to this song directly or via one of its versions.
         var analysisIds = await db.Analyses.AsNoTracking()

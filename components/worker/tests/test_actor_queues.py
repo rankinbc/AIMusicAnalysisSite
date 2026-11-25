@@ -20,6 +20,8 @@ from app.fix_rack_actor import generate_fix_rack  # noqa: E402
 from app.reference_analyzer_actor import run_reference_analyzer  # noqa: E402
 from app.rerun_phase_actor import rerun_phase  # noqa: E402
 from app.account_deletion_actor import delete_account_data  # noqa: E402
+from app.arrange_actor import prepare_arrangement, render_arrangement  # noqa: E402
+from app.arranger_actor import run_arranger  # noqa: E402
 from app.retention_actor import sweep_retention  # noqa: E402
 from app.send_email_actor import send_email  # noqa: E402
 from app.structure_actor import detect_structure_job  # noqa: E402
@@ -40,6 +42,9 @@ EXPECTED_QUEUES = {
     "sweep_retention": "maintenance",  # story 3.4 (AR22)
     "send_email": "maintenance",       # story 4.2 (AR27)
     "delete_account_data": "maintenance",  # story 4.6 (FR27)
+    "prepare_arrangement": "arrange",  # SPECTR Arrange DSP (own one-thread pool)
+    "render_arrangement": "arrange",
+    "run_arranger": "ai",              # Arranger chat turn — LLM only
 }
 
 
@@ -57,6 +62,9 @@ def test_actor_queue_assignments():
         "sweep_retention": sweep_retention.queue_name,
         "send_email": send_email.queue_name,
         "delete_account_data": delete_account_data.queue_name,
+        "prepare_arrangement": prepare_arrangement.queue_name,
+        "render_arrangement": render_arrangement.queue_name,
+        "run_arranger": run_arranger.queue_name,
     }
     assert actual == EXPECTED_QUEUES
 
@@ -71,13 +79,14 @@ def test_interactive_llm_actors_ride_the_ai_lane():
     assert run_triage.queue_name == "ai"
     assert run_specialist.queue_name == "ai"
     assert generate_fix_rack.queue_name == "ai"
+    assert run_arranger.queue_name == "ai"
 
 
 def test_batch_dsp_actors_stay_off_the_ai_lane():
     """The interactive pool runs several threads; batch DSP (Demucs/librosa
     memory profile, the allin1 container) must never land on it."""
     batch = (analyze_audio_job, detect_structure_job, rerun_phase,
-             run_reference_analyzer, classify_stems)
+             run_reference_analyzer, classify_stems, prepare_arrangement, render_arrangement)
     assert not [a.actor_name for a in batch if a.queue_name in ("ai", "coach")]
 
 
@@ -86,10 +95,32 @@ def test_ai_and_legacy_paid_queues_are_declared():
     whitelist attaches no consumer. `analysis-paid` must STAY declared: triage
     / specialist / fix-rack messages enqueued there before the move dispatch
     by actor_name and are drained by the batch pool's analysis-paid consumer."""
-    declared = coach_reply.broker.get_declared_queues()
+    # The entrypoint's broker, not an actor's: when another test module imported
+    # an actor module first, that actor sits on the suite's StubBroker while
+    # dramatiq_app's explicit declares land on its own broker (order-dependent).
+    declared = app.dramatiq_app.broker.get_declared_queues()
     assert "ai" in declared
     assert "ai-guest" in declared
     assert "analysis-paid" in declared
+
+
+def test_arrange_queue_is_declared_and_carries_only_the_arrange_dsp():
+    """`arrange` must be declared or the arrange pool's `--queues arrange`
+    whitelist attaches no consumer and every prep/render is orphaned. Only the
+    two DSP actors ride it — the Arranger chat turn stays on `ai`."""
+    assert "arrange" in app.dramatiq_app.broker.get_declared_queues()
+    broker = coach_reply.broker
+    on_arrange = sorted(n for n, a in broker.actors.items() if a.queue_name == "arrange")
+    assert on_arrange == ["prepare_arrangement", "render_arrangement"]
+
+
+def test_arrange_actors_have_give_up_hooks():
+    """Each leaves a user-visible in-progress row (prep processing, proposal
+    rendering, message pending); TimeLimitExceeded skips `except Exception`."""
+    from app.runlog import give_up
+
+    for name in ("prepare_arrangement", "render_arrangement", "run_arranger"):
+        assert give_up.has_hook(name), name
 
 
 def test_no_room_recap_actor_is_registered():

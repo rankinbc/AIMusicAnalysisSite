@@ -300,6 +300,367 @@ namespace Spectr.Data.Migrations
                     b.ToTable("analytics_events");
                 });
 
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangeMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AnswerTo")
+                        .HasColumnType("uuid")
+                        .HasColumnName("answer_to");
+
+                    b.Property<Guid>("ArrangementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrangement_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("content");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<string>("LlmCallId")
+                        .HasColumnType("text")
+                        .HasColumnName("llm_call_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("qa")
+                        .HasColumnName("mode");
+
+                    b.Property<Guid?>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposal_id");
+
+                    b.Property<string>("Question")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("question");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrangementId", "CreatedAt")
+                        .HasDatabaseName("ix_arrange_messages_arrangement_created");
+
+                    b.ToTable("arrange_messages", t =>
+                        {
+                            t.HasCheckConstraint("ck_arrange_messages_mode", "\"mode\" IN ('concise','qa','teach')");
+
+                            t.HasCheckConstraint("ck_arrange_messages_role", "\"role\" IN ('user','assistant')");
+
+                            t.HasCheckConstraint("ck_arrange_messages_status", "\"status\" IN ('pending','complete','failed','cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangePrep", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<int>("PrepVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("prep_version");
+
+                    b.Property<string>("SongMap")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("song_map");
+
+                    b.Property<Guid>("SongVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("song_version_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("UserEdits")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("user_edits")
+                        .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SongVersionId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_arrange_preps_song_version_id");
+
+                    b.ToTable("arrange_preps", t =>
+                        {
+                            t.HasCheckConstraint("ck_arrange_preps_status", "\"status\" IN ('pending','processing','ready','failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangeProposal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ArrangementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("arrangement_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("CutList")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("cut_list");
+
+                    b.Property<string>("DawPlan")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("daw_plan");
+
+                    b.PrimitiveCollection<int[]>("DawTicks")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("daw_ticks")
+                        .HasDefaultValueSql("'{}'::integer[]");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<string>("Findings")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("findings")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("LlmCallId")
+                        .HasColumnType("text")
+                        .HasColumnName("llm_call_id");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<string>("Order")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("order")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordinal");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<string>("PromptVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<string>("Reasons")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("reasons")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("Request")
+                        .HasColumnType("text")
+                        .HasColumnName("request");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Stats")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("stats");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("pending")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("summary");
+
+                    b.Property<int?>("TargetSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("target_seconds");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArrangementId", "Ordinal")
+                        .IsUnique()
+                        .HasDatabaseName("uq_arrange_proposals_arrangement_ordinal");
+
+                    b.ToTable("arrange_proposals", t =>
+                        {
+                            t.HasCheckConstraint("ck_arrange_proposals_source", "\"source\" IN ('arranger','user_edit')");
+
+                            t.HasCheckConstraint("ck_arrange_proposals_status", "\"status\" IN ('pending','rendering','ready','failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangeRender", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<string>("JoinScores")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("join_scores")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<Guid>("ProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposal_id");
+
+                    b.Property<int>("RenderVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("render_version");
+
+                    b.Property<double?>("Seconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("seconds");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StorageKey")
+                        .HasColumnType("text")
+                        .HasColumnName("storage_key");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProposalId", "CreatedAt")
+                        .HasDatabaseName("ix_arrange_renders_proposal_created");
+
+                    b.ToTable("arrange_renders", t =>
+                        {
+                            t.HasCheckConstraint("ck_arrange_renders_status", "\"status\" IN ('ready','failed')");
+                        });
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.Arrangement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("KeptProposalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("kept_proposal_id");
+
+                    b.Property<Guid>("SongVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("song_version_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SongVersionId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_arrangements_song_version_id");
+
+                    b.ToTable("arrangements");
+                });
+
             modelBuilder.Entity("Spectr.Data.Entities.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1533,7 +1894,7 @@ namespace Spectr.Data.Migrations
 
                     b.ToTable("usage_events", t =>
                         {
-                            t.HasCheckConstraint("ck_usage_events_type", "\"event_type\" IN ('analysis','coach_message')");
+                            t.HasCheckConstraint("ck_usage_events_type", "\"event_type\" IN ('analysis','coach_message','arrange_message')");
                         });
                 });
 
@@ -2039,6 +2400,51 @@ namespace Spectr.Data.Migrations
                     b.HasIndex("ReceivedAt");
 
                     b.ToTable("webhook_events");
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangeMessage", b =>
+                {
+                    b.HasOne("Spectr.Data.Entities.Arrangement", null)
+                        .WithMany()
+                        .HasForeignKey("ArrangementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangePrep", b =>
+                {
+                    b.HasOne("Spectr.Data.Entities.SongVersion", null)
+                        .WithMany()
+                        .HasForeignKey("SongVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangeProposal", b =>
+                {
+                    b.HasOne("Spectr.Data.Entities.Arrangement", null)
+                        .WithMany()
+                        .HasForeignKey("ArrangementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.ArrangeRender", b =>
+                {
+                    b.HasOne("Spectr.Data.Entities.ArrangeProposal", null)
+                        .WithMany()
+                        .HasForeignKey("ProposalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Spectr.Data.Entities.Arrangement", b =>
+                {
+                    b.HasOne("Spectr.Data.Entities.SongVersion", null)
+                        .WithMany()
+                        .HasForeignKey("SongVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Spectr.Data.Entities.Notification", b =>

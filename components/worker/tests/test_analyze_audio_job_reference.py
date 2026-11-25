@@ -174,3 +174,14 @@ def test_no_reference_anywhere_passes_none(harness):
 
     assert captured["reference_path"] is None
     assert job.status == td.JOB_STATUS_COMPLETE
+
+
+@pytest.mark.parametrize("hint, expected", [("Trance", "trance"), ("Hip-Hop", None), (None, None)])
+def test_song_genre_hint_reaches_phase2(harness, hint, expected):
+    """The upload form's genre hint was stored but never handed to run_pipeline, so a half-time
+    tempo read classified every trance upload as 'other'."""
+    registry = _base_registry(reference_id=None, version_reference_path=None, reference_track=None)
+    registry[Song].genre_hint = hint
+    captured, job = harness(registry)
+    assert captured["genre_hint"] == expected
+    assert job.status == td.JOB_STATUS_COMPLETE

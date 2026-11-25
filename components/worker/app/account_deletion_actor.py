@@ -22,6 +22,10 @@ import uuid as uuid_mod
 import dramatiq
 from sqlalchemy import text
 
+# Registers the arrange_* tables on the shared metadata (their render keys are
+# collected below; the rows themselves cascade from song_versions).
+import aimusic_shared.models_arrange  # noqa: F401
+
 from . import object_store
 from .db_sync import SessionFactory, uid_param
 from .tasks_dramatiq import LOCAL_ROOT
@@ -68,6 +72,18 @@ def _collect_storage_keys(s, uid) -> list[str]:
     ), {"uid": uid}).all()
     keys.extend(r.file_path for r in refs)
 
+    # SPECTR Arrange renders (audio/arrange/…). The rows cascade from
+    # song_versions; the objects do not, so collect them while the rows exist.
+    renders = s.execute(text(
+        "SELECT r.storage_key FROM arrange_renders r "
+        "JOIN arrange_proposals p ON p.id = r.proposal_id "
+        "JOIN arrangements a ON a.id = p.arrangement_id "
+        "JOIN song_versions v ON v.id = a.song_version_id "
+        "JOIN songs sg ON sg.id = v.song_id "
+        "WHERE sg.user_id = :uid AND r.storage_key IS NOT NULL"
+    ), {"uid": uid}).all()
+    keys.extend(r.storage_key for r in renders)
+
     seen: set[str] = set()
     # Story 12.8 / D2: never collect shared objects (the demo tone, or
     # anything under the audio/demo/ snapshot prefix) — deleting one user
@@ -76,7 +92,7 @@ def _collect_storage_keys(s, uid) -> list[str]:
             and not (k in seen or seen.add(k))]
 
 
-# Deepest-first. Version-scoped FK cascades (song_tags, rack_*) fire from the
+# Deepest-first. Version-scoped FK cascades (song_tags, rack_*, arrange_*) fire from the
 # song_versions/songs deletes at the end. Tables absent from this list are
 # either FK-cascaded off users (already gone) or retained.
 _DELETE_STATEMENTS: tuple[str, ...] = (

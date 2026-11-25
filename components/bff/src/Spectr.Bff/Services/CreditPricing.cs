@@ -10,13 +10,14 @@ public sealed record CreditPrices(
     int CoachMessage,
     int CoachMix,
     int SignupGrant,
-    int ProAnalysesMonthly);
+    int ProAnalysesMonthly,
+    int Arrange);
 
 public static class CreditPricing
 {
     public static readonly CreditPrices Defaults = new(
         Analysis: 100, Specialist: 15, CoachMessage: 5, CoachMix: 5,
-        SignupGrant: 500, ProAnalysesMonthly: 15);
+        SignupGrant: 500, ProAnalysesMonthly: 15, Arrange: 3);
 
     // Per value: config key (env / UseSetting — the test suite pins legacy
     // values here, same knob pattern as Credits:Enabled) → feature flag →
@@ -27,7 +28,9 @@ public static class CreditPricing
         CoachMessage: Get(config, flags, "Credits:Prices:CoachMessage", "credit_cost_coach_message", Defaults.CoachMessage),
         CoachMix: Get(config, flags, "Credits:Prices:CoachMix", "credit_cost_coach_mix", Defaults.CoachMix),
         SignupGrant: Get(config, flags, "Credits:SignupGrant", CreditLedgerService.SignupBonusFlag, Defaults.SignupGrant),
-        ProAnalysesMonthly: Get(config, flags, "Credits:ProAnalysesMonthly", "pro_analyses_monthly", Defaults.ProAnalysesMonthly));
+        ProAnalysesMonthly: Get(config, flags, "Credits:ProAnalysesMonthly", "pro_analyses_monthly", Defaults.ProAnalysesMonthly),
+        // SPECTR Arrange — per Arranger chat message (PRP D7).
+        Arrange: Get(config, flags, "Credits:Prices:Arrange", "credit_cost_arrange", Defaults.Arrange));
 
     private static int Get(
         IConfiguration config, IReadOnlyDictionary<string, string> flags,

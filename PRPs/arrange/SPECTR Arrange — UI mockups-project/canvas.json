@@ -1,0 +1,77 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1060,
+      "title": "Arrange page · Ableton set + stems",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MixOnly.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 860,
+      "title": "Arrange page · mix only, shaped by a reference",
+      "expand": "fill"
+    },
+    {
+      "file": "StructureCard.dc.html",
+      "x": 0,
+      "y": 1180,
+      "w": 1200,
+      "h": 980,
+      "title": "Structure card on the report"
+    },
+    {
+      "file": "TakeToDaw.dc.html",
+      "x": 1320,
+      "y": 1180,
+      "w": 900,
+      "h": 900,
+      "title": "Take to DAW dialog"
+    },
+    {
+      "file": "Mascots.dc.html",
+      "x": 2300,
+      "y": 1180,
+      "w": 760,
+      "h": 560,
+      "title": "The Arranger next to the Coach"
+    },
+    {
+      "file": "Arranger.dc.html",
+      "x": 2300,
+      "y": 1860,
+      "w": 160,
+      "h": 160,
+      "title": "Arranger (component)"
+    },
+    {
+      "file": "LoopDialog.dc.html",
+      "x": 3140,
+      "y": 1180,
+      "w": 760,
+      "h": 620,
+      "title": "Start from a loop dialog"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3900,
+      "text": "SPECTR Arrange",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

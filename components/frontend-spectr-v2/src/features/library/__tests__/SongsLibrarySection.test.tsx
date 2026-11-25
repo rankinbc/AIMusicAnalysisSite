@@ -15,6 +15,7 @@ const mockDeleteMutateAsync = vi.fn().mockResolvedValue(undefined);
 const mockArchiveMutateAsync = vi.fn().mockResolvedValue(undefined);
 const mockRestoreMutateAsync = vi.fn().mockResolvedValue(undefined);
 const mockSongs: { data: SongDto[] } = { data: [] };
+const mockArrange = { enabled: false };
 
 vi.mock('@tanstack/react-router', () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,6 +52,8 @@ vi.mock('../../../components/ConfirmDialog', () => ({
 }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// Arrange PRP B8 — the card menu's "Arrange" entry is flag-gated.
+vi.mock('../../arrange/api', () => ({ useArrangeEnabled: () => mockArrange.enabled }));
 
 import { SongsLibrarySection } from '../SongsLibrarySection';
 
@@ -123,6 +126,7 @@ afterEach(() => {
 
 beforeEach(() => {
   mockSongs.data = [];
+  mockArrange.enabled = false;
 });
 
 describe('SongsLibrarySection — gating, strip', () => {
@@ -345,5 +349,39 @@ describe('SongsLibrarySection — kebab menu', () => {
       archiveItem!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(mockArchiveMutateAsync).toHaveBeenCalledWith('arc-1');
+  });
+});
+
+describe('SongsLibrarySection — Arrange entry (flag-gated)', () => {
+  function arrangeItem() {
+    return [...document.querySelectorAll('[role="menuitem"]')].find(
+      (b) => b.textContent?.trim().endsWith('Arrange'),
+    );
+  }
+
+  it('hides "Arrange" in the song menu when arrange is disabled', () => {
+    mockSongs.data = [song({ id: 'a-1', name: 'Hidden', versions: [version(1)] })];
+    render(<SongsLibrarySection />);
+    click(cardFor('Hidden').querySelector('button[aria-label="Song actions"]'));
+    expect(arrangeItem()).toBeUndefined();
+  });
+
+  it("opens the song's CURRENT version in Arrange when enabled", () => {
+    mockArrange.enabled = true;
+    mockSongs.data = [
+      song({
+        id: 'a-2',
+        name: 'Shown',
+        versions: [version(1, { id: 'cur', isCurrent: true }), version(2, { id: 'newer' })],
+      }),
+    ];
+    render(<SongsLibrarySection />);
+    click(cardFor('Shown').querySelector('button[aria-label="Song actions"]'));
+    click(arrangeItem());
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: '/arrange/$versionId',
+      params: { versionId: 'cur' },
+      search: {},
+    });
   });
 });

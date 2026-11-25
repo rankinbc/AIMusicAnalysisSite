@@ -1,0 +1,256 @@
+/* Take to DAW dialog (brief §7, mockup TakeToDaw.dc.html). Composes the
+   shared Radix dialog primitives in styles/forms.module.css (the upload
+   dialogs' look) and lays out plan / files / save-as-version. */
+
+.content {
+  width: min(760px, 94vw);
+  max-height: 88vh;
+  padding: 0;
+  gap: 0;
+  overflow-y: auto;
+}
+
+.hd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.hdText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.meta {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.kept {
+  color: var(--green);
+  font-weight: 500;
+}
+
+.close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.close:hover {
+  color: var(--text);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 22px 10px;
+}
+
+.bordered {
+  border-top: 1px solid var(--border);
+  padding-bottom: 14px;
+}
+
+.sectionHd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hint {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.muted {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.move {
+  display: grid;
+  grid-template-columns: 22px 26px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+
+.box {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.n {
+  font-size: 11px;
+  color: var(--muted);
+  padding-top: 1px;
+}
+
+.stepText {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.num {
+  font-weight: 500;
+}
+
+.move[data-done] .stepText {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.exportRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 0 4px;
+}
+
+.exportRow :global(.btn) {
+  padding: 6px 11px;
+  font-size: 11px;
+}
+
+.exportRow :global(.btn:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.ftype {
+  font-size: 9px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.ftypeTxt {
+  background: rgba(96, 165, 250, 0.12);
+  color: var(--file-tag-txt);
+}
+
+.ftypeAudio {
+  background: var(--cyan-dim);
+  color: var(--cyan);
+}
+
+.fileText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fileName {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.fileSub {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.dl {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--cyan);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.dl:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.dl:focus-visible,
+.close:focus-visible {
+  outline: 1.5px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.saveRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.saveText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.saveTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.saveBtn {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.saveBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .files {
+    grid-template-columns: 1fr;
+  }
+}

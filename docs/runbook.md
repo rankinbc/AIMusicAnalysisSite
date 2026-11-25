@@ -125,6 +125,29 @@ credits are on, jobs are stamped with the real tier again.
 
 Kill switch back: `UPDATE feature_flags SET value='false' WHERE name='credits_enabled';`
 
+## Turning Arrange on (PRPs/archive/2026-11-25_arrange-m1-m3.md)
+
+Arrange is behind the `arrange_enabled` flag, seeded `'false'`. Values:
+`'false'` (off), `'true'` (every non-guest user), or a comma-separated list of
+user UUIDs (early access). It propagates within 60 s with no restart.
+
+1. **Deploy the `worker-arrange` service first** (infra/compose.prod.yml: same
+   image, `WORKER_QUEUES "arrange"`, `WORKER_THREADS 1`). Without it every
+   song prep and proposal render queues forever (STARTUP.md #3c). The
+   Structure card on reports depends on it too: it reads the same song prep,
+   and preps are enqueued after every versioned analysis whatever the flag says.
+2. One account first:
+   `UPDATE feature_flags SET value='<user uuid>' WHERE name='arrange_enabled';`
+3. Watch cost per proposal before widening:
+   `SELECT count(*), avg(cost_usd), max(cost_usd) FROM llm_calls WHERE purpose='arrange' AND created_at > now() - interval '7 days';`
+   The per-message credit price is `credit_cost_arrange` (default 3), only
+   charged while `credits_enabled` is on.
+4. Renders are FLAC under `audio/arrange/{versionId}/{proposalId}/`. Version,
+   song and account deletion remove them. Renders of never-kept proposals
+   are not swept yet (follow-up).
+
+Off again: `UPDATE feature_flags SET value='false' WHERE name='arrange_enabled';`
+
 ## Prompt rollback (story 1.1 mechanism / 10.5 writer)
 
 No deploy, effective ≤60 s (worker pin TTL):

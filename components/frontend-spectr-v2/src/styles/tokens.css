@@ -102,6 +102,24 @@
   --ink-on-accent:   #06151a;
   --ink-on-accent-2: #04221b;
 
+  /* SPECTR Arrange (PRPs/archive/2026-11-25_arrange-m1-m3.md). The Arranger's neon dark blue
+     (brief §4.4 — the ONE hue that tells the Arranger from the Coach), the
+     chat window's panel / well / bubble / input borders (it copies the
+     Coach window from the mockups), and the softened section-kind text
+     hues shared by the stage and the report's Structure card. */
+  --arranger:            #2f6bff;
+  --arranger-text:       #5b8cff;
+  --chat-panel-top:      #12171f;
+  --chat-panel-bottom:   #0f121a;
+  --chat-panel-border:   #2b2e35;
+  --chat-well-border:    #181b22;
+  --chat-bubble-border:  #212939;
+  --chat-input-border:   #25272e;
+  --chat-chip-border:    #2a3242;
+  --section-cyan-text:   #7ee8cd;
+  --section-violet-text: #c4b5fd;
+  --file-tag-txt:        #93c5fd;
+
   /* Guest "mystery person" avatar (owner ruling 2026-10-01). Dark-only
      palette like the rest of this file (light mode deferred): a slate disc,
      a near-black silhouette, and a light "?" glyph. */

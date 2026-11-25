@@ -76,6 +76,9 @@
   .topnav { padding: 0 12px; gap: 8px; }
   .navTabs { margin-left: 0; }
   .navTab { padding: 6px 10px; }
+  /* Arrange needs a desktop-width screen (brief §9) — keep the phone nav to
+     two tabs so it never overflows a 360 px screen. */
+  .navTabDesktop { display: none; }
   .navRight { gap: 8px; }
   .ctaLong { display: none; }
   .ctaShort { display: inline; }

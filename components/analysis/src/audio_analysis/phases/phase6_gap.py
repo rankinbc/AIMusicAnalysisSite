@@ -99,8 +99,18 @@ def _analyze_with_profile(
             "in_range": acc_range[0] <= user_val <= acc_range[1],
         }
 
-    # BPM → tempo
-    _add_gap("bpm", "tempo", phase1_result.get("bpm", 120.0))
+    # BPM → tempo. A half/double-time beat-tracker read (69 for a 138 trance track) is folded into the
+    # profile's tempo range first, so the gap reports the tempo the track actually plays at.
+    bpm = float(phase1_result.get("bpm", 120.0))
+    tempo = feature_stats.get("tempo") or {}
+    rng = tempo.get("acceptable_range") or [tempo.get("p10"), tempo.get("p90")]
+    if rng[0] is None or rng[1] is None:
+        mean, std = tempo.get("mean"), tempo.get("std")
+        rng = [mean - 2 * std, mean + 2 * std] if mean is not None and std is not None else [None, None]
+    if rng[0] is not None and rng[1] is not None:
+        from .phase3_genre_specific import octave_fold
+        bpm = octave_fold(bpm, float(rng[0]), float(rng[1]))
+    _add_gap("bpm", "tempo", bpm)
 
     # stereo_correlation → phase_correlation
     corr = phase1_result.get("stereo_correlation", 1.0)

@@ -41,6 +41,8 @@ import { ProjectUnlock } from './ProjectUnlock';
 import { SendToListenCard } from './SendToListenCard';
 import { ReferenceTab } from './ReferenceTab';
 import { TrackInfoTab } from './TrackInfoTab';
+import { StructureTeaser } from './StructureTeaser';
+import { scrollToStructureCard } from './structure-card-helpers';
 import { DebugTab } from './DebugTab';
 import { unlockIntentToInputKey } from './coach-chat-helpers';
 import { buildMoves, type Move } from './move-model';
@@ -109,6 +111,10 @@ export function ReportView({
   const { data: song } = useSong(songId);
   const jobId = results.jobId;
   const versionId = results.versionId ?? null;
+  // Arrange PRP A10 — this route is owner-scoped by the BFF, so the viewer
+  // owns the version; guests can't POST /prepare (GuestGuard), so they only
+  // ever see a prep that already exists.
+  const canPrepareStructure = user?.isGuest !== true;
 
   const alsProject = results.alsProject ?? null;
   const hasProject = Boolean(alsProject);
@@ -554,6 +560,16 @@ export function ReportView({
                   onRate={onRate}
                   onShowSpectrum={onShowSpectrum}
                 />
+                {/* Arrange PRP A10 — Structure teaser, last on the default
+                    view so it never competes with the findings. */}
+                <StructureTeaser
+                  versionId={versionId}
+                  canPrepare={canPrepareStructure}
+                  onOpen={() => {
+                    onTabChange('trackinfo');
+                    scrollToStructureCard();
+                  }}
+                />
               </div>
             )}
             {/* Actions board (fix-first). */}
@@ -606,6 +622,8 @@ export function ReportView({
                 spectrogramUrl={results.spectrogramImageUrl}
                 waveformUrl={results.waveformImageUrl}
                 highlightBand={highlightBand}
+                versionId={versionId}
+                canPrepareStructure={canPrepareStructure}
               />
             )}
             {tab === 'project' && alsProject && (

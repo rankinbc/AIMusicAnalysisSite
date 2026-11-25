@@ -23,6 +23,7 @@ from aimusic_shared.models import (
 from aimusic_shared.models import Verdict as VerdictRow
 
 from .. import coach_actor, reference_analyzer_actor, structure_actor, verdict_actor
+from ..arrange_lib import persist as arrange_persist
 from ..db_sync import SessionFactory
 from ..tasks_dramatiq import _utc_now
 from . import give_up
@@ -149,3 +150,29 @@ def _coach(args, kwargs, reason, exc):
         uuid.UUID(str(mid)),
         user_message_id=uuid.UUID(str(uid)) if uid is not None else None,
     )
+
+
+# ── SPECTR Arrange (PRPs/archive/2026-11-25_arrange-m1-m3.md) — each leaves a user-visible
+# in-progress row: prep "processing", proposal "rendering", message "pending".
+
+@on_give_up("prepare_arrangement")
+def _arrange_prep(args, kwargs, reason, exc):
+    vid = arg(args, kwargs, 0, "version_id")
+    if vid is not None:
+        arrange_persist.mark_prep_failed(uuid.UUID(str(vid)), describe(reason, exc))
+
+
+@on_give_up("render_arrangement")
+def _arrange_render(args, kwargs, reason, exc):
+    pid = arg(args, kwargs, 0, "proposal_id")
+    if pid is not None:
+        arrange_persist.mark_proposal_failed(uuid.UUID(str(pid)), describe(reason, exc))
+
+
+@on_give_up("run_arranger")
+def _arranger(args, kwargs, reason, exc):
+    mid = arg(args, kwargs, 0, "assistant_message_id")
+    if mid is not None:
+        arrange_persist.mark_message_failed(
+            uuid.UUID(str(mid)), "Arranging is unavailable right now.",
+            error=describe(reason, exc))

@@ -230,6 +230,26 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
 
+  # W4 — SPECTR Arrange DSP pool: the `arrange` queue (prepare_arrangement
+  # song maps, render_arrangement splices). Own process so "Getting your song
+  # ready…" never queues behind a multi-minute analysis on worker-free
+  # (PRPs/archive/2026-11-25_arrange-m1-m3.md D9). ONE thread: librosa memory profile — never
+  # raise it. The Arranger chat turn (run_arranger) is LLM-only and rides
+  # `ai` on worker-paid. Same image + env anchor; queues/threads overridden.
+  worker-arrange:
+    image: ghcr.io/rankinbc/spectr-worker:${IMAGE_TAG:?}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      <<: *worker-env
+      WORKER_QUEUES: "arrange"
+      WORKER_THREADS: "1"
+    volumes:
+      - /opt/spectr/data:/data
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
   # ── Story 10.3 — observability pair. Prometheus publishes NOTHING;
   # grafana binds 127.0.0.1 only (operator reaches it via SSH tunnel:
   # `ssh -L 3000:localhost:3000 <vps>` — no public surface pre-10.5).

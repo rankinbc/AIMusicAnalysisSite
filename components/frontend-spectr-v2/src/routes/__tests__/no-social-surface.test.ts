@@ -18,6 +18,9 @@ const ROUTE_FILES = Object.keys(import.meta.glob('../**/*.tsx'))
 const ALLOWED_ROUTE_FILES = [
   '__root.tsx',
   '_app.tsx',
+  // Arrange (PRPs/archive/2026-11-25_arrange-m1-m3.md): one user's own song versions — no other users.
+  '_app/arrange.$versionId.tsx',
+  '_app/arrange.index.tsx',
   '_app/billing.success.tsx',
   '_app/billing.tsx',
   '_app/dev.kitchen-sink.tsx',

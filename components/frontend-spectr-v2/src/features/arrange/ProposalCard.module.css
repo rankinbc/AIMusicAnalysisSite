@@ -1,0 +1,229 @@
+/* Proposal card in the Arranger thread (brief §4.4, mockup Main.dc.html):
+   bordered card-2 box, mono kicker + chips, Why? disclosure, three actions. */
+
+.card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--chat-bubble-border);
+  background: var(--card-2);
+}
+
+.hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kicker {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.editTag {
+  font-size: 9.5px;
+  padding: 1px 7px;
+  color: var(--text-2);
+}
+
+.keptState {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.keptState[data-kept] {
+  color: var(--green);
+}
+
+.summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--chat-chip-border);
+  background: var(--card-2);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* A manual edit that broke a rule: a short calm note, never a blocker. */
+.ruleNote {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--yellow);
+}
+
+.why {
+  display: flex;
+  flex-direction: column;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.whyBtn {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.whyBtn:hover {
+  color: var(--text-2);
+}
+
+.whyBtn:focus-visible {
+  outline: 1.5px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.whyBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 6px;
+  line-height: 1.45;
+}
+
+.whyBody b {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.ruleOk {
+  font-size: 10px;
+  color: var(--green);
+}
+
+.ruleSoft {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.actions :global(.btn) {
+  padding: 6px 11px;
+  font-size: 11px;
+}
+
+.actions :global(.btn:disabled) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.keepBtn {
+  font-weight: 700;
+}
+
+/* "Arranging…" / "Rendering…" — calm, local to the card (never a page spinner). */
+.working {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.workingBar {
+  width: 46px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(47, 107, 255, 0.35);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workingBar {
+    background: linear-gradient(90deg, rgba(47, 107, 255, 0.2), var(--arranger), rgba(47, 107, 255, 0.2));
+    background-size: 200% 100%;
+    animation: working 1.4s linear infinite;
+  }
+}
+
+@keyframes working {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.failed {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* ── older steps: one dimmed line ─────────────────────────────────────── */
+.compact {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--chat-bubble-border);
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.compact:hover,
+.compact:focus-visible {
+  opacity: 0.9;
+}
+
+.compact:focus-visible {
+  outline: 1.5px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.compactTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.keptPill {
+  font-size: 9.5px;
+  padding: 1px 7px;
+}
+
+.compactMeta {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}

@@ -82,6 +82,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     // First-party product analytics (F1b) - append-only funnel events
     public DbSet<AnalyticsEvent> AnalyticsEvents => Set<AnalyticsEvent>();
 
+    // SPECTR Arrange (PRPs/archive/2026-11-25_arrange-m1-m3.md) — config in ArrangeModelConfig.cs
+    public DbSet<ArrangePrep> ArrangePreps => Set<ArrangePrep>();
+    public DbSet<Arrangement> Arrangements => Set<Arrangement>();
+    public DbSet<ArrangeProposal> ArrangeProposals => Set<ArrangeProposal>();
+    public DbSet<ArrangeRender> ArrangeRenders => Set<ArrangeRender>();
+    public DbSet<ArrangeMessage> ArrangeMessages => Set<ArrangeMessage>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.HasPostgresExtension("pgcrypto");      // gen_random_uuid()
@@ -228,7 +235,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         builder.Entity<UsageEvent>().Property(e => e.OccurredAt).HasDefaultValueSql("now()");
         builder.Entity<UsageEvent>().ToTable(t => t.HasCheckConstraint(
             "ck_usage_events_type",
-            "\"event_type\" IN ('analysis','coach_message')"));
+            "\"event_type\" IN ('analysis','coach_message','arrange_message')"));
         // Story 2.4 entitlement rollup queries by (user, billing_period).
         builder.Entity<UsageEvent>()
             .HasIndex(e => new { e.UserId, e.BillingPeriod })
@@ -337,6 +344,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         builder.Entity<ReferenceSet>().Property(s => s.CreatedAt).HasDefaultValueSql("now()");
         builder.Entity<ReferenceSetMember>().Property(m => m.CreatedAt).HasDefaultValueSql("now()");
         builder.Entity<CompareCache>().Property(c => c.CreatedAt).HasDefaultValueSql("now()");
+
+        ArrangeModelConfig.Configure(builder);
 
         base.OnModelCreating(builder);
     }

@@ -23,7 +23,10 @@ try:
     from dotenv import load_dotenv
 
     _ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
-    if _ENV_PATH.exists():
+    # SPECTR_SKIP_DOTENV=1 (set by tests/conftest.py): the test suite must never inherit a developer's
+    # .env — USE_CLAUDE_CLI=1 there flipped LLM-gateway tests onto the CLI transport, but only in a
+    # full run, after test_actor_queues imported this module.
+    if _ENV_PATH.exists() and os.environ.get("SPECTR_SKIP_DOTENV") != "1":
         load_dotenv(_ENV_PATH, override=False)
 except ImportError:
     pass  # dotenv missing → caller must export env vars manually
@@ -71,6 +74,8 @@ from . import fix_rack_actor  # noqa: E402,F401
 from . import retention_actor  # noqa: E402,F401  (story 3.4 — sweep_retention)
 from . import send_email_actor  # noqa: E402,F401  (story 4.2 — send_email)
 from . import account_deletion_actor  # noqa: E402,F401  (story 4.6 — delete_account_data)
+from . import arrange_actor  # noqa: E402,F401  (Arrange — prepare_arrangement, render_arrangement)
+from . import arranger_actor  # noqa: E402,F401  (Arrange — run_arranger on `ai`)
 
 # Per-run log files + crash forensics + give-up hooks
 # (PRPs/archive/2026-10-01_worker-run-logs-and-crash-forensics.md). Installed FIRST in the
@@ -115,6 +120,11 @@ broker.declare_queue("ai")
 # orphaned. Prod runs it as its own one-thread worker (worker-guest-ai).
 broker.declare_queue("ai-guest")
 broker.declare_queue("analysis-paid")
+# `arrange`: SPECTR Arrange DSP (prepare_arrangement, render_arrangement). Its
+# own one-thread pool (dev window "SPECTR Worker - arrange", prod
+# worker-arrange) so "Getting your song ready…" never waits behind a
+# multi-minute analysis. run_arranger is LLM-only and rides `ai`.
+broker.declare_queue("arrange")
 
 # Story 4.2 review — prod email gate, WORKER side. The BFF's
 # SPECTR_REQUIRE_EMAIL check validates the BFF's Resend options, but the

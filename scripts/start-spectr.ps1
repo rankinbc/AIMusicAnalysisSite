@@ -89,6 +89,10 @@ $PythonExe = if ($env:SPECTR_PYTHON) { $env:SPECTR_PYTHON }
 # Prod splits guests' AI lane (`ai-guest`) into its own one-thread
 # worker-guest-ai; a dev box doesn't need a 4th window, so the interactive
 # worker consumes it too. See docs/STARTUP.md problem #3b.
+# SPECTR Arrange DSP (prepare_arrangement / render_arrangement) gets its OWN
+# one-thread window, mirroring prod worker-arrange: a song-map prep queued
+# behind a 7-minute analysis would leave "Getting your song ready..." spinning
+# (PRP arrange-m1-m3 D9). The Arranger chat turn (run_arranger) rides `ai`.
 $InteractiveThreads = 4
 # The worker must import THIS checkout's shared + analysis packages. An
 # editable install (`pip install -e`) binds ONE checkout machine-wide, so a
@@ -107,6 +111,7 @@ $WorkerBase = "& `"$PythonExe`" -m dramatiq app.dramatiq_app --processes 1"
 $WorkerPools = [ordered]@{
     'SPECTR Worker - interactive' = "$WorkerBase --threads $InteractiveThreads --queues coach ai ai-guest"
     'SPECTR Worker - analysis'    = "$WorkerBase --threads 1 --queues analysis-paid analysis-free maintenance"
+    'SPECTR Worker - arrange'     = "$WorkerBase --threads 1 --queues arrange"
 }
 
 # ── Pretty output helpers ───────────────────────────────────────────────────
@@ -172,14 +177,31 @@ function Stop-Apps {
     # (avoids the bin/Debug/.../Spectr.Bff.exe file-lock that blocks rebuilds).
     $a = Stop-ByPort -Port 5000 -Label 'BFF'
     $b = Stop-ByCommandLine -ProcessName 'dotnet.exe' -Match 'Spectr.Bff' -Label 'BFF (dotnet run host)'
-    if (-not ($a -or $b)) { Info 'BFF: nothing running' }
+    # And by image name: a Spectr.Bff.exe that isn't listening (still starting, or wedged) is invisible
+    # to the port check, and its `dotnet run` parent's command line need not mention Spectr.Bff. Left
+    # alive, it holds the build output and the new BFF window exits on start (seen 2026-11-25).
+    $c = $false
+    foreach ($p in @(Get-Process -Name 'Spectr.Bff' -ErrorAction SilentlyContinue)) {
+        try {
+            Stop-Process -Id $p.Id -Force -ErrorAction Stop
+            Good "BFF: stopped Spectr.Bff (pid $($p.Id))"
+            $c = $true
+        } catch {
+            Fail "BFF: failed to stop Spectr.Bff (pid $($p.Id)) - $($_.Exception.Message)"
+        }
+    }
+    if (-not ($a -or $b -or $c)) { Info 'BFF: nothing running' }
 
     # Worker — master + forked child (see Stop-Worker).
     Stop-Worker
 
     # Frontend — Vite dev server on :5174 (node.exe).
     $f = Stop-ByPort -Port 5174 -Label 'Frontend'
-    if (-not $f) { Info 'Frontend: nothing running' }
+    # Also by command line: the port lookup can miss a [::1] listener, and every missed Vite keeps its
+    # port, so the next one starts on :5175, :5176, … — outside the BFF's CORS allow-list (seen
+    # 2026-11-25 with five stale Vites). `vite\bin\vite.js` only, so a running vitest is left alone.
+    $g = Stop-ByCommandLine -ProcessName 'node.exe' -Match 'frontend-spectr-v2*vite\bin\vite.js' -Label 'Frontend (stale Vite)'
+    if (-not ($f -or $g)) { Info 'Frontend: nothing running' }
 }
 
 # dramatiq runs a `python -m dramatiq` MASTER that forks a worker CHILD via
@@ -319,6 +341,26 @@ function Test-Preflight {
 # applied, EF's model references columns the DB lacks and every query 500s
 # (e.g. `column analyses.spectrogram_image_path does not exist`). Run this with
 # the BFF STOPPED (Stop-Apps already ran) so there's no build-output file lock.
+# STARTUP.md #2b: a stray wslrelay on [::1]:5432/6379 accepts `localhost` connections and never answers
+# (`dotnet ef database update` → "The operation has timed out" on every launch). Docker publishes on IPv4
+# too, so point `dotnet ef` and the BFF window (child processes inherit this env) at 127.0.0.1 — same
+# result on a machine without the relay. An explicitly exported override always wins.
+function Use-IPv4Infra {
+    $settings = Join-Path $BffDir 'appsettings.json'
+    if (-not $env:ConnectionStrings__Postgres -and (Test-Path $settings)) {
+        try {
+            $pg = (Get-Content $settings -Raw | ConvertFrom-Json).ConnectionStrings.Postgres
+            if ($pg -match 'Host=localhost') {
+                $env:ConnectionStrings__Postgres = $pg -replace 'Host=localhost', 'Host=127.0.0.1'
+                Info 'Postgres: using 127.0.0.1 for dotnet ef + BFF (STARTUP.md #2b)'
+            }
+        } catch {
+            Warn "Could not read $settings for the IPv4 override - $($_.Exception.Message)"
+        }
+    }
+    if (-not $env:Redis__ConnectionString) { $env:Redis__ConnectionString = '127.0.0.1:6379' }
+}
+
 function Update-Database {
     if ($SkipMigrations) { Step 'Skipping DB migrations (-SkipMigrations)'; return }
     Step 'Applying EF Core migrations (BFF schema)'
@@ -484,6 +526,7 @@ if ($StopOnly) {
 
 Start-Infra
 if (Test-Preflight) {
+    Use-IPv4Infra
     Update-Database
     Invoke-Recovery
     Start-Apps

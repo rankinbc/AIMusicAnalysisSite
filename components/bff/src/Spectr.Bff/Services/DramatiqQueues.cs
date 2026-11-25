@@ -31,4 +31,10 @@ public static class DramatiqQueues
     // so demo traffic never takes real users' `ai` threads nor queues behind
     // batch analysis. Dispatch is by actor_name, so no actor declares it.
     public const string AiGuest = "ai-guest";
+
+    // SPECTR Arrange DSP (prepare_arrangement, render_arrangement): its own
+    // one-thread lane (dev window "SPECTR Worker - arrange", prod
+    // worker-arrange) so "Getting your song ready…" never waits behind a
+    // multi-minute analysis. The Arranger LLM actor (run_arranger) rides `ai`.
+    public const string Arrange = "arrange";
 }

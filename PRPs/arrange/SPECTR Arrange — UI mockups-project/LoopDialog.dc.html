@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start from a loop dialog</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>@font-face{font-family:'Syne';font-style:normal;font-display:swap;font-weight:400 800;src:url('./assets/16c79f42be2d7d12d8910cbd89d306c4.woff2') format('woff2')}@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:100 800;src:url('./assets/985cea0cbc96caf80d04eecc868f7cca.woff2') format('woff2')}</style>
+<style>
+body{margin:0;background:#04060c}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-feature-settings:'tnum' on}
+.cap{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.16em;color:#64748b;text-transform:uppercase}
+.chip{font-family:'Syne',sans-serif;font-size:12px;font-weight:600;color:#c0cad8;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);cursor:pointer}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld input{font-family:'JetBrains Mono',monospace;font-size:13px;color:#e2e8f4;background:#0d1525;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:8px 10px;outline:none}
+</style>
+</helmet>
+<div style="width: 760px; box-sizing: border-box; padding: 40px 70px; font-family: 'Syne', system-ui, sans-serif; color: #e2e8f4; background: rgba(4,6,12,0.92); font-feature-settings: 'ss01' on, 'ss02' on">
+<div role="dialog" aria-labelledby="sfl" style="background: #0f1828; border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.8)">
+<div style="padding: 18px 22px; border-bottom: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; gap: 12px">
+<dc-import name="Arranger" size="40" glow="{{ false }}" hint-size="40px,40px"></dc-import>
+<div style="display: flex; flex-direction: column; gap: 3px"><h2 id="sfl" style="margin: 0; font-size: 18px; font-weight: 700">Start from a loop</h2><span style="font-size: 12px; color: #64748b">Bring a short idea. The Arranger builds a full song from it, using only what's in your loop.</span></div>
+<button aria-label="Close" style="margin-left: auto; border: none; background: transparent; color: #64748b; font-size: 16px">✕</button>
+</div>
+<div style="padding: 18px 22px; display: flex; flex-direction: column; gap: 16px">
+<div style="border: 1px dashed rgba(47,107,255,0.4); border-radius: 12px; background: rgba(47,107,255,0.04); padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; background: #0d1525; border: 1px solid rgba(255,255,255,0.07)">
+<span class="mono" style="font-size: 9px; padding: 3px 6px; border-radius: 5px; background: rgba(232,93,156,0.14); color: #f9a8d4">ALS</span>
+<div style="display: flex; flex-direction: column"><span style="font-size: 12.5px; font-weight: 600">[your loop].als</span><span class="mono" style="font-size: 9.5px; color: #64748b">8 bars · 5 tracks · read</span></div>
+<button aria-label="Remove file" style="margin-left: auto; border: none; background: transparent; color: #64748b">✕</button>
+</div>
+<span style="font-size: 12px; color: #64748b; text-align: center">Drop a MIDI file, a small Ableton set, or a short bounce with its stems · <a href="#" style="color: #5b8cff">browse</a></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div class="fld"><label for="bpm" class="cap">Tempo · detected</label><input id="bpm" value="138"></div>
+<div class="fld"><label for="key" class="cap">Key · detected</label><input id="key" value="A minor"></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span class="cap">Build it as</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="chip" style="color: #00e5b0; border-color: rgba(0,229,176,0.45); background: rgba(0,229,176,0.06)">Club mix ✓</button><button class="chip">Radio edit</button><button class="chip">Classic 90s structure</button></div></div>
+</div>
+<div style="padding: 14px 22px; border-top: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; gap: 10px; background: #0d1525; border-radius: 0 0 16px 16px">
+<span class="mono" style="font-size: 10px; color: #64748b">opens in Arrange as a new song</span>
+<button style="margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 600; padding: 8px 14px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: #c0cad8">Cancel</button>
+<button style="font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 16px; border-radius: 7px; border: none; background: #00e5b0; color: #06151a">Build arrangement</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

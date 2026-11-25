@@ -4,3 +4,4 @@ export { BrandMark } from './BrandMark';
 export { GradePill } from './GradePill';
 export { Pill, Dot, Label } from './Pill';
 export type { PillTone } from './Pill';
+export { Arranger } from './Arranger';
