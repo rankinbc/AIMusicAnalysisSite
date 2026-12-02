@@ -293,9 +293,6 @@ def analyze_audio_job(job_id: str) -> None:
 
         reference_abs: str | None = None
         if reference_path:
-            reference_abs, f = object_store.resolve_local(reference_path, LOCAL_ROOT)
-            if f is not None:
-                fetched.append(f)
             # I6 — same length probe as the mix (guest_max_seconds resolved
             # above), before phase 5 decodes the whole reference. Unlike the
             # mix, a refused reference doesn't fail the job: it's dropped —
@@ -303,12 +300,28 @@ def analyze_audio_job(job_id: str) -> None:
             # runs without a reference comparison. bump_reference_id is
             # cleared too so Phase C never bumps used_count for a reference
             # this analysis didn't actually use.
+            # A reference whose file/object is GONE is dropped the same way
+            # (2026-12-02: a library row outlived its audio and the job burned
+            # 3 retries on FileNotFoundError, then failed). Other I/O errors
+            # still raise — they may be transient and deserve the retry.
             try:
+                reference_abs, f = object_store.resolve_local(reference_path, LOCAL_ROOT)
+                if f is not None:
+                    fetched.append(f)
                 source_validation.validate_source(reference_abs, max_seconds=guest_max_seconds)
             except source_validation.InvalidFileError as exc:
                 logger.warning(
                     "analyze_audio_job: dropping reference job=%s (%s) — "
                     "continuing without a reference comparison", job_id, exc,
+                )
+                reference_abs = None
+                bump_reference_id = None
+            except Exception as exc:
+                if not object_store.is_missing_object(exc):
+                    raise
+                logger.warning(
+                    "analyze_audio_job: dropping reference job=%s — file missing (%s); "
+                    "continuing without a reference comparison", job_id, reference_path,
                 )
                 reference_abs = None
                 bump_reference_id = None

@@ -61,6 +61,26 @@ def fetch_to_local(key: str) -> Path:
     return target
 
 
+_MISSING_S3_CODES = frozenset({"404", "NoSuchKey", "NotFound"})
+
+
+def is_missing_object(exc: BaseException) -> bool:
+    """True when ``exc`` means "the stored file/object does not exist".
+
+    Local disk raises FileNotFoundError; S3 (botocore ClientError) carries a
+    404/NoSuchKey code. Duck-typed on ``exc.response`` so botocore stays an
+    optional import. Permission, network and other errors are NOT "missing" —
+    those may be transient and deserve the normal retry.
+    """
+    if isinstance(exc, FileNotFoundError):
+        return True
+    response = getattr(exc, "response", None)
+    if isinstance(response, dict):
+        code = str((response.get("Error") or {}).get("Code", ""))
+        return code in _MISSING_S3_CODES
+    return False
+
+
 def cleanup_local(path: Path | None) -> None:
     """Best-effort removal of a fetch_to_local() result and its temp dir."""
     if path is None:

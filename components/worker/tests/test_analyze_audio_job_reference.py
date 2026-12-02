@@ -185,3 +185,86 @@ def test_song_genre_hint_reaches_phase2(harness, hint, expected):
     captured, job = harness(registry)
     assert captured["genre_hint"] == expected
     assert job.status == td.JOB_STATUS_COMPLETE
+
+
+def _validate_missing_reference(path, **_k):
+    """The mix validates; the reference's file is gone from storage."""
+    if "audio/reference/" in _posix(str(path)):
+        raise FileNotFoundError(2, "No such file or directory", str(path))
+    return 180.0
+
+
+def test_saved_reference_with_missing_file_is_dropped_not_fatal(harness, monkeypatch):
+    # 2026-12-02: a library reference row outlived its audio file. The job
+    # retried 3x on FileNotFoundError and failed; it must run without a reference.
+    ref = ReferenceTrack(
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        title="Gone",
+        source="file",
+        file_path="audio/reference/gone/source.mp3",
+        used_count=0,
+    )
+    registry = _base_registry(
+        reference_id=ref.id, version_reference_path=None, reference_track=ref,
+    )
+    monkeypatch.setattr(td.source_validation, "validate_source", _validate_missing_reference)
+
+    captured, job = harness(registry)
+
+    assert captured["reference_path"] is None
+    assert ref.used_count == 0  # never bump a reference this analysis didn't use
+    assert job.status == td.JOB_STATUS_COMPLETE
+
+
+def test_missing_mix_file_still_fails(harness, monkeypatch):
+    # Only the reference is optional — a missing mix must keep failing loudly.
+    registry = _base_registry(reference_id=None, version_reference_path=None, reference_track=None)
+
+    def _missing(path, **_k):
+        raise FileNotFoundError(2, "No such file or directory", str(path))
+
+    monkeypatch.setattr(td.source_validation, "validate_source", _missing)
+    with pytest.raises(FileNotFoundError):
+        harness(registry)
+
+
+class _S3Error(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.response = {"Error": {"Code": code}}
+
+
+@pytest.mark.parametrize(
+    "exc, expected",
+    [
+        (FileNotFoundError(), True),
+        (_S3Error("404"), True),
+        (_S3Error("NoSuchKey"), True),
+        (_S3Error("AccessDenied"), False),
+        (PermissionError(), False),
+        (ConnectionError(), False),
+    ],
+)
+def test_is_missing_object(exc, expected):
+    from app import object_store
+
+    assert object_store.is_missing_object(exc) is expected
+
+
+def test_invalid_reference_file_is_still_dropped(harness, monkeypatch):
+    # Guards except-arm order: InvalidFileError is an Exception, so the
+    # missing-file arm must not shadow it (it would re-raise instead).
+    registry = _base_registry(
+        reference_id=None, version_reference_path="audio/reference/bad/x.mp3", reference_track=None,
+    )
+
+    def _bad_reference(path, **_k):
+        if "audio/reference/" in _posix(str(path)):
+            raise td.source_validation.InvalidFileError("bad_magic", "not audio")
+        return 180.0
+
+    monkeypatch.setattr(td.source_validation, "validate_source", _bad_reference)
+    captured, job = harness(registry)
+    assert captured["reference_path"] is None
+    assert job.status == td.JOB_STATUS_COMPLETE
