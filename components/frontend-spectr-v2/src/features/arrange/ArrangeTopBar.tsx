@@ -6,6 +6,7 @@ import { Link } from '@tanstack/react-router';
 import { Icon } from '../results/Icon';
 import { ArrangeIcon } from './arrangeIcons';
 import { CapabilityBadge } from './CapabilityBadge';
+import { keyText } from './sectionKinds';
 import type { SongMap } from './types';
 
 import s from './ArrangePage.module.css';
@@ -53,7 +54,7 @@ export function ArrangeTopBar(p: Props) {
         <>
           <CapabilityBadge song={song} onAddStems={p.onAddStems} onAddAls={p.onAddAls} />
           <span className={`mono ${s.facts}`}>
-            {tempoText(song.tempo)} BPM{song.key ? ` · ${song.key}` : ''} · {song.unit_bars}-bar {song.cycle_source === 'fallback' ? 'phrase' : 'cycle'}
+            {tempoText(song.tempo)} BPM{song.key ? ` · ${keyText(song.key)}` : ''} · {song.unit_bars}-bar {song.cycle_source === 'fallback' ? 'phrase' : 'cycle'}
           </span>
         </>
       )}

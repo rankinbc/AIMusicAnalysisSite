@@ -21,7 +21,9 @@ function currentVersion(song: SongDto): VersionDto | null {
 }
 
 function isAnalyzed(v: VersionDto): boolean {
-  return versionStatus(v) === 'analyzed';
+  // The songs list carries no per-version metrics, only `latestJobId` — the
+  // same signal the Arrange page itself gates on.
+  return v.latestJobId != null || versionStatus(v) === 'analyzed';
 }
 
 export function ArrangePickerPage() {

@@ -80,6 +80,19 @@ describe('ArrangerChat', () => {
     expect(screen.getByRole('status').textContent).toContain('Arranging is unavailable right now');
   });
 
+  it('a failed turn offers Try again, which re-sends the request in its own mode', () => {
+    renderChat(session({
+      messages: [
+        message({ id: 'u1', role: 'user', content: 'club mix', mode: 'teach' }),
+        message({ id: 'a1', role: 'assistant', status: 'failed', content: 'Arranging is unavailable right now.',
+          createdAt: '2026-11-24T10:00:01Z' }),
+      ],
+    }));
+    expect(screen.getByText('Your request is still here.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(sentBodies()).toEqual([{ content: 'club mix', mode: 'teach' }]);
+  });
+
   it('the cost chip shows only when credits are on', () => {
     renderChat(session({ creditsEnabled: false, price: 3 }));
     expect(screen.queryByLabelText('3 credits per message')).toBeNull();

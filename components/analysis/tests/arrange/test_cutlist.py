@@ -11,7 +11,7 @@ def test_pieces_joins_and_totals(song_map):
         {"section": "A", "src_bar": 0, "bars": 32, "dst_bar": 48},
     ]
     assert len(cl["joins"]) == 2 and [j["at_dst_bar"] for j in cl["joins"]] == [16, 48]
-    assert cl["joins"][0] == {"at_dst_bar": 16, "crossfade_ms": 20.0, "tail_beats": 1.0, "tail_gain_db": -3.0,
+    assert cl["joins"][0] == {"at_dst_bar": 16, "crossfade_ms": 20.0, "tail_beats": 0.0, "tail_gain_db": -3.0,
                               "reverse_swell": False}
     assert cl["total_bars"] == 80
     assert cl["seconds"] == pytest.approx(80 * song_map["song"]["bar_s"], abs=1e-3)

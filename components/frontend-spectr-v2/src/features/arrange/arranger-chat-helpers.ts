@@ -52,6 +52,27 @@ export function arrangerUnavailable(session: ArrangeSessionDto): boolean {
   return last?.status === 'failed';
 }
 
+/** The failed assistant turn that can be retried: only the LATEST one (an
+ *  older failure has been answered since). */
+export function retryableMessageId(session: ArrangeSessionDto): string | null {
+  const last = [...session.messages].reverse().find((m) => m.role === 'assistant' && m.status !== 'cancelled');
+  return last?.status === 'failed' ? last.id : null;
+}
+
+/** What "Try again" re-sends for a failed assistant turn: the nearest user
+ *  message before it, in that message's own mode. */
+export function retryRequestFor(
+  session: ArrangeSessionDto, failedId: string,
+): { content: string; mode: ArrangeMode } | null {
+  if (retryableMessageId(session) !== failedId) return null;
+  const at = session.messages.findIndex((m) => m.id === failedId);
+  for (let i = at - 1; i >= 0; i--) {
+    const m = session.messages[i]!;
+    if (m.role === 'user' && m.content.trim()) return { content: m.content, mode: m.mode };
+  }
+  return null;
+}
+
 export function byOrdinal(proposals: readonly ProposalDto[]): ProposalDto[] {
   return [...proposals].sort((a, b) => a.ordinal - b.ordinal);
 }

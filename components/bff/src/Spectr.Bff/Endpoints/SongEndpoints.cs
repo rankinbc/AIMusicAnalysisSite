@@ -65,6 +65,21 @@ public static class SongEndpoints
                 .ToListAsync(ct)
             : new List<Analysis>();
 
+        // Which versions have a completed analysis (ids only, never final_json):
+        // the Arrange picker needs "is this version analysed" without a
+        // per-version round trip.
+        var versionIds = versions.Select(v => v.Id).ToList();
+        var analysed = versionIds.Count == 0
+            ? []
+            : await db.Analyses.AsNoTracking()
+                .Where(a => a.UserId == userId && a.VersionId != null && versionIds.Contains(a.VersionId!.Value))
+                .Select(a => new { VersionId = a.VersionId!.Value, a.JobId, a.CreatedAt, a.Id })
+                .ToListAsync(ct);
+        var latestJobByVersion = analysed
+            .GroupBy(a => a.VersionId)
+            .ToDictionary(g => g.Key,
+                g => g.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).First().JobId);
+
         var allTags = await db.SongTags.AsNoTracking()
             .Where(t => songIds.Contains(t.SongId) && t.UserId == userId)
             .ToListAsync(ct);
@@ -74,7 +89,10 @@ public static class SongEndpoints
 
         var dto = songs.Select(s => BuildSongDto(
             s,
-            versions.Where(v => v.SongId == s.Id).Select(v => ToVersionDto(v, null, null)).ToList(),
+            versions.Where(v => v.SongId == s.Id).Select(v => ToVersionDto(v, null, null) with
+            {
+                LatestJobId = latestJobByVersion.TryGetValue(v.Id, out var jid) ? jid : null,
+            }).ToList(),
             latest.Where(a => a.SongId == s.Id).Select(ToSummaryDto).FirstOrDefault(),
             tagsBySong.TryGetValue(s.Id, out var st) ? (IReadOnlyList<TagDto>)st : Array.Empty<TagDto>()
         )).ToList();

@@ -137,6 +137,8 @@ export interface JoinScore {
   level_db: number;
   centroid_oct: number;
   low_db: number;
+  /** Key clash, 0–1 (render v2+; older renders lack it). */
+  chroma_dist?: number;
 }
 
 export interface Finding {

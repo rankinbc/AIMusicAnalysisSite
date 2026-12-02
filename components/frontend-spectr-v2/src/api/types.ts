@@ -273,8 +273,9 @@ export interface VersionDto {
   latestResult?: VersionMetricsDto | null;
   personalScore?: number | null;
   /** Spec D3 — the newest COMPLETED analysis for THIS version (an `analyses`
-   *  row is 1:1 with a successful job). Populated by GET /api/versions/{id};
-   *  absent/null from every other VersionDto source. The Listen page resolves
+   *  row is 1:1 with a successful job). Populated by GET /api/versions/{id}
+   *  and by the songs LIST (GET /api/songs?include=versions); absent from the
+   *  single-song GET. The Listen page resolves
    *  the playing version's findings through this and NEVER through
    *  `SongDto.latestResult`, which is the song's latest and may belong to a
    *  different version. */

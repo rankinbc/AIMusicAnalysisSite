@@ -231,6 +231,19 @@
   cursor: help;
 }
 
+.abrupt {
+  transition: opacity 400ms ease;
+}
+
+/* Ears First: dimmed, never hidden, until the proposal has been heard. */
+.abrupt[data-ears='pending'] {
+  opacity: 0.3;
+}
+
+.abrupt[data-clickable] {
+  cursor: pointer;
+}
+
 .abrupt:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 1px;
@@ -458,13 +471,52 @@
   outline-offset: 1px;
 }
 
+.beatToggle {
+  font-size: 9.5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.beatToggle[aria-pressed='true'] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.beatToggle:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.reel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--cyan);
+}
+
+.reelStop {
+  padding: 2px 6px;
+}
+
+/* The hint is the first thing to give way, so the buttons never wrap. */
 .flipHint {
   font-size: 9.5px;
   color: var(--muted);
+  flex: 2 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .spacer {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .jump {
@@ -473,6 +525,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .row {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abrupt {
     transition: none;
   }
 }

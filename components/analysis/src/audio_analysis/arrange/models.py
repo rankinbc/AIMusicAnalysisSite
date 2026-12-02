@@ -100,7 +100,7 @@ class Piece:
 @dataclass
 class JoinSettings:
     crossfade_ms: float = 20.0
-    tail_beats: float = 1.0
+    tail_beats: float = 0.0
     tail_gain_db: float = -3.0
     reverse_swell: bool = False
 
@@ -110,7 +110,7 @@ class JoinSettings:
 
     @classmethod
     def from_dict(cls, d: dict) -> "JoinSettings":
-        return cls(crossfade_ms=float(d.get("crossfade_ms", 20.0)), tail_beats=float(d.get("tail_beats", 1.0)),
+        return cls(crossfade_ms=float(d.get("crossfade_ms", 20.0)), tail_beats=float(d.get("tail_beats", 0.0)),
                    tail_gain_db=float(d.get("tail_gain_db", -3.0)), reverse_swell=bool(d.get("reverse_swell", False)))
 
 

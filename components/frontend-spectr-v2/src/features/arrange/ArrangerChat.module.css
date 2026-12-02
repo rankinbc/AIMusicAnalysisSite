@@ -164,6 +164,18 @@
   font-size: 12px;
 }
 
+/* A failed turn: its text, "your request is still here", and Try again. */
+.retryCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.retryNote {
+  color: var(--text-2);
+}
+
 .text {
   margin: 0;
   font-size: 12.5px;

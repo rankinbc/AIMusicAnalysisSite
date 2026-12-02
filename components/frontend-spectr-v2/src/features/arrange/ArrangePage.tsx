@@ -14,6 +14,10 @@ import { arrangeKeys, arrangePaths, useArrangeMap, useArrangeSession } from './a
 import { ArrangerChat } from './ArrangerChat';
 import { ArrangeStage } from './ArrangeStage';
 import { ArrangeTopBar } from './ArrangeTopBar';
+import type { ReelControls } from './ArrangeTransport';
+import { loadHeard, markHeard } from './earsFirst';
+import { proposalTimeOfBar } from './positionMap';
+import { clipIndexForBar, reelClips } from './seamReel';
 import { SectionStrip, SectionStripSkeleton } from './SectionStrip';
 import { TakeToDawDialog } from './TakeToDawDialog';
 import { useAbPlayer } from './useAbPlayer';
@@ -34,6 +38,17 @@ interface Props {
 }
 
 const STARTERS = ['Club mix', 'Radio edit', 'DJ intro/outro', 'Tighten', 'Bigger last drop', 'Classic 90s structure'];
+
+const FLIP_ON_BEAT_KEY = 'spectr.arrange.flipOnBeat';
+
+/** A UI preference (not auth data): flips land on the next beat unless turned off. */
+function readFlipOnBeat(): boolean {
+  try { return localStorage.getItem(FLIP_ON_BEAT_KEY) !== '0'; } catch { return true; }
+}
+
+function writeFlipOnBeat(on: boolean) {
+  try { localStorage.setItem(FLIP_ON_BEAT_KEY, on ? '1' : '0'); } catch { /* not remembered */ }
+}
 
 export function ArrangePage({ versionId, ask, initialProposalId, onSelectedProposalChange }: Props) {
   const versionQ = useVersion(versionId);
@@ -83,12 +98,37 @@ export function ArrangePage({ versionId, ask, initialProposalId, onSelectedPropo
 
   const playable = Boolean(current && current.status === 'ready' && current.render?.status === 'ready' && current.cutList);
   const live = view.kind === 'ready' && !narrow;
+  // Ears First: which proposals have actually been heard this browser session.
+  const [heard, setHeard] = useState<Set<string>>(loadHeard);
+  const currentId = current?.id ?? null;
+  const [flipOnBeat, setFlipOnBeat] = useState(readFlipOnBeat);
   const ab = useAbPlayer({
     map,
     cut: playable ? current!.cutList : null,
     originalUrl: live ? arrangePaths.originalAudio(versionId) : null,
     proposalUrl: live && playable ? `${arrangePaths.proposalAudio(current!.id)}?r=${current!.render!.id}` : null,
+    flipOnBeat,
+    onProposalHeard: () => { if (currentId) setHeard(markHeard(currentId)); },
   });
+  const earsFirst = current != null && !heard.has(current.id);
+
+  // Seam Reel of the playable proposal: the bars around each change.
+  const playableCut = playable ? current!.cutList : null;
+  const joinScores = current?.render?.joinScores;
+  const reel = useMemo<ReelControls | null>(() => {
+    if (!map || !playableCut) return null;
+    const clips = reelClips(map.song, playableCut, joinScores ?? []);
+    if (!clips.length) return null;
+    const seconds = clips.map((c) => ({
+      startS: proposalTimeOfBar(map.song, c.startBar), endS: proposalTimeOfBar(map.song, c.endBar),
+    }));
+    const start = (from = 0) => ab.startReel(seconds, from);
+    return {
+      bars: clips.map((c) => c.atBar),
+      start,
+      startAtBar: (bar) => { const i = clipIndexForBar(clips, bar); if (i >= 0) start(i); },
+    };
+  }, [map, playableCut, joinScores, ab]);
 
   // DEV-only live-verification seam (dead-code-eliminated in prod builds):
   // `__spectrArrangeAb.lastFlipMs()` reads the measured flip latency.
@@ -197,7 +237,8 @@ export function ArrangePage({ versionId, ask, initialProposalId, onSelectedPropo
           {view.kind === 'ready' && map ? (
             <ArrangeStage versionId={versionId} map={map} userEdits={prepDto?.userEdits ?? {}}
               proposal={current} kept={current != null && current.id === keptId} arranging={arranging}
-              playableCut={playable ? current!.cutList : null} ab={ab}
+              playableCut={playableCut} ab={ab} earsFirst={earsFirst} reel={reel}
+              flipOnBeat={flipOnBeat} onFlipOnBeat={(on) => { setFlipOnBeat(on); writeFlipOnBeat(on); }}
               onSelectProposal={(id) => cursor.select(id)}
               onAddStems={() => setStemsOpen(true)} onAddAls={() => setAlsOpen(true)} />
           ) : view.kind === 'preparing' ? (
@@ -220,7 +261,8 @@ export function ArrangePage({ versionId, ask, initialProposalId, onSelectedPropo
         <aside className={s.chatCol} aria-label="Arranger chat">
           {session ? (
             <ArrangerChat versionId={versionId} session={session} selectedProposalId={current?.id ?? null}
-              onSelectProposal={(id) => cursor.select(id)} {...(ask ? { initialAsk: ask } : {})} />
+              onSelectProposal={(id) => cursor.select(id)} {...(ask ? { initialAsk: ask } : {})}
+              changeCount={reel?.bars.length ?? 0} onHearChanges={reel ? () => reel.start(0) : undefined} />
           ) : (
             <ChatSkeleton />
           )}

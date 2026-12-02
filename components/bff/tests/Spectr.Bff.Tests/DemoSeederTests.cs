@@ -68,6 +68,9 @@ public sealed class DemoSeederTests(WebApplicationFactory<Program> factory)
             Assert.Contains("sample", demo.Description, StringComparison.OrdinalIgnoreCase);
             Assert.NotNull(demo.LatestResult); // grade/score summary present
             Assert.False(string.IsNullOrEmpty(demo.LatestResult!.Grade));
+            // The LIST marks each analysed version (the Arrange picker gates on it).
+            Assert.NotEmpty(demo.Versions);
+            Assert.All(demo.Versions, v => Assert.NotNull(v.LatestJobId));
 
             // The shared demo audio streams for the owner.
             using var scope = _factory.Services.CreateScope();

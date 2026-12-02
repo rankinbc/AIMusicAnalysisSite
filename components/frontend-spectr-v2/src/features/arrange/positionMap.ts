@@ -37,6 +37,19 @@ export function proposalTimeOfBar(song: Song, bar: number): number {
   return PROPOSAL_LEAD_S + bar * song.bar_s;
 }
 
+/** Seconds from `t` (on `side`) until that side's next beat that is at least
+ *  `minLead` away — where a beat-quantized flip lands. Sides map bar to bar, so
+ *  a beat on one is a beat on the other. */
+export function nextBeatDelay(
+  song: Pick<SongMap['song'], 'downbeat_s' | 'bar_s'>, side: 'original' | 'proposal', t: number, minLead: number,
+): number {
+  const beat = song.bar_s / 4;
+  if (!(beat > 0)) return minLead;
+  const origin = side === 'original' ? song.downbeat_s : PROPOSAL_LEAD_S;
+  const k = Math.ceil((t + minLead - origin) / beat - 1e-9);
+  return Math.max(minLead, origin + k * beat - t);
+}
+
 /** Proposal length in seconds without the renderer's ring-out tail. */
 export function proposalBodySeconds(song: Song, cut: Cut): number {
   return proposalTimeOfBar(song, cut.total_bars);

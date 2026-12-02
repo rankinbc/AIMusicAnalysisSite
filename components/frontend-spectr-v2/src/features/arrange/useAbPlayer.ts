@@ -9,10 +9,16 @@
 //   1. seek the hidden element to the positionMap-mapped time of where the
 //      audible one WILL be after the expected switch latency (`lead`),
 //   2. await 'seeked' (≤ 150 ms), wait out any remaining lead, play() it,
-//   3. 20 ms gain crossfade, then pause the old side.
+//   3. 20 ms equal-power gain crossfade, then pause the old side.
 // The audible side never stops during 1–2, so there is no gap; `lead` is an
 // EWMA of the measured seek+play latency so the new side lands on the same
-// musical spot instead of a few tens of ms behind.
+// musical spot instead of a few tens of ms behind. With "on the beat" the
+// lead is stretched to the next beat, so the switch lands on it.
+//
+// The Seam Reel ("Hear the changes") lives here too: a list of clips in
+// PROPOSAL seconds, played one after another with a short breath between
+// them. Flipping inside a clip keeps the clip's remaining length on the other
+// side. Any manual seek, play-from, pause or proposal change stops it.
 //
 // Token rotation: the `?t=` src is set ONCE per resource (never re-mounted on
 // a silent refresh). If the stream later errors (expired token on a Range
@@ -23,7 +29,10 @@ import { toast } from 'sonner';
 
 import { fetcher, getAccessToken } from '../../api/fetcher';
 import { createMediaRetry } from '../listen/media-retry';
-import { originalToProposal, proposalToOriginal } from './positionMap';
+import { equalPowerCurves, reelStep, type Reel, type ReelClipS } from './abReel';
+import { HEARD_S } from './earsFirst';
+import { nextBeatDelay, originalToProposal, proposalToOriginal } from './positionMap';
+import { REEL_GAP_MS } from './seamReel';
 import type { CutList, SongMap } from './types';
 
 export type AbSide = 'original' | 'proposal';
@@ -40,6 +49,10 @@ interface Args {
   /** Untokenized audio paths (the hook appends `?t=`). */
   originalUrl: string | null;
   proposalUrl: string | null;
+  /** Land a flip on the next beat while playing (default on). */
+  flipOnBeat?: boolean;
+  /** Fires once per loaded proposal, after HEARD_S of it actually played. */
+  onProposalHeard?: (() => void) | undefined;
 }
 
 const other = (s: AbSide): AbSide => (s === 'original' ? 'proposal' : 'original');
@@ -65,7 +78,7 @@ function clampTime(el: HTMLMediaElement, t: number): number {
   return Math.max(0, Math.min(d, t));
 }
 
-export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
+export function useAbPlayer({ map, cut, originalUrl, proposalUrl, flipOnBeat = true, onProposalHeard }: Args) {
   const origRef = useRef<HTMLAudioElement | null>(null);
   const propRef = useRef<HTMLAudioElement | null>(null);
   const [side, setSideState] = useState<AbSide>('original');
@@ -88,6 +101,12 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
   const lastFlipMsRef = useRef<number | null>(null);
   const listeners = useRef(new Set<() => void>());
   const rafRef = useRef<number | null>(null);
+  const quantizeRef = useRef(flipOnBeat);
+  quantizeRef.current = flipOnBeat;
+  const heardCbRef = useRef(onProposalHeard);
+  heardCbRef.current = onProposalHeard;
+  const heardRef = useRef({ seconds: 0, fired: false, last: 0 });
+  const reelRef = useRef<Reel | null>(null);
 
   const elOf = (s: AbSide) => (s === 'original' ? origRef.current : propRef.current);
   const notify = () => listeners.current.forEach((l) => l());
@@ -100,11 +119,70 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
 
   function startRaf() {
     if (rafRef.current != null || typeof requestAnimationFrame !== 'function') return;
+    heardRef.current.last = now();
     const tick = () => {
+      tickHeard();
+      tickReel();
       notify();
       rafRef.current = playingRef.current ? requestAnimationFrame(tick) : null;
     };
     rafRef.current = requestAnimationFrame(tick);
+  }
+
+  /** Ears First: count the seconds the proposal side has really played. */
+  function tickHeard() {
+    const h = heardRef.current;
+    const t = now();
+    const dt = Math.min(0.25, Math.max(0, (t - h.last) / 1000));
+    h.last = t;
+    if (h.fired || sideRef.current !== 'proposal' || !playingRef.current || reelRef.current?.waiting) return;
+    const el = propRef.current;
+    if (!el || el.paused) return;
+    h.seconds += dt;
+    if (h.seconds >= HEARD_S) { h.fired = true; heardCbRef.current?.(); }
+  }
+
+  function stopReel() {
+    const r = reelRef.current;
+    if (!r) return;
+    if (r.timer != null) clearTimeout(r.timer);
+    reelRef.current = null;
+    notify();
+  }
+
+  /** `on` forces a side (the reel opens on the proposal); later clips stay where the listener flipped to. */
+  function playClip(i: number, on?: AbSide) {
+    const r = reelRef.current;
+    if (!r) return;
+    if (flipping.current) { r.timer = setTimeout(() => playClip(i, on), 30); return; }
+    const c = r.clips[i];
+    const s = on ?? sideRef.current;
+    const start = c ? (s === 'proposal' ? c.startS : mapAcross('proposal', c.startS)) : null;
+    if (!c || start == null) { stopReel(); return; }
+    r.index = i;
+    r.end = start + (c.endS - c.startS);
+    r.waiting = false;
+    r.timer = null;
+    notify();
+    void switchTo(s, () => start, true);
+  }
+
+  function tickReel() {
+    const r = reelRef.current;
+    if (!r) return;
+    const t = elOf(sideRef.current)?.currentTime ?? 0;
+    const step = reelStep({ index: r.index, count: r.clips.length, end: r.end, waiting: r.waiting }, t, flipping.current);
+    if (step === 'continue') return;
+    if (step === 'end') {
+      origRef.current?.pause();
+      propRef.current?.pause();
+      stopReel();
+      setPlaying(false);
+      return;
+    }
+    r.waiting = true; // a short breath, then the next clip
+    elOf(sideRef.current)?.pause();
+    r.timer = setTimeout(() => playClip(r.index + 1), REEL_GAP_MS);
   }
 
   function ensureGraph() {
@@ -156,10 +234,16 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
     if (!ctx || !gIn || !gOut) { setGainsInstant(to); return; }
     const t = ctx.currentTime;
     const d = XFADE_MS / 1000;
-    for (const [g, v] of [[gIn, 1], [gOut, 0]] as const) {
+    const { fadeIn, fadeOut } = equalPowerCurves();
+    for (const [g, v, curve] of [[gIn, 1, fadeIn], [gOut, 0, fadeOut]] as const) {
       g.gain.cancelScheduledValues(t);
-      g.gain.setValueAtTime(g.gain.value, t);
-      g.gain.linearRampToValueAtTime(v, t + d);
+      try {
+        // No setValueAtTime at the same `t`: Safari rejects a curve that overlaps another event.
+        g.gain.setValueCurveAtTime(curve, t, d);
+      } catch {
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(v, t + d);
+      }
     }
   }
 
@@ -193,7 +277,10 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
         if (willPlay && b.paused) { await b.play(); setPlaying(true); }
         return;
       }
-      const lead = wasPlaying ? leadRef.current : 0;
+      const song = mapRef.current?.song;
+      const lead = !wasPlaying ? 0
+        : quantizeRef.current && song && a ? nextBeatDelay(song, from, a.currentTime, leadRef.current)
+          : leadRef.current;
       const tgt = target(lead);
       if (tgt == null) return;
       b.currentTime = clampTime(b, tgt);
@@ -248,6 +335,8 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
     if (!el) return undefined;
     // Changing the proposal under the listener: drop back to the original at
     // the same musical spot first, then swap the proposal's src.
+    stopReel();
+    heardRef.current = { seconds: 0, fired: false, last: now() };
     if (sideRef.current === 'proposal') {
       const o = origRef.current;
       const t = mapAcross('proposal', el.currentTime);
@@ -292,7 +381,7 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
     const onDur = () => {
       if (Number.isFinite(el.duration)) setDurations((d) => (d[s] === el.duration ? d : { ...d, [s]: el.duration }));
     };
-    const onEnded = () => { if (sideRef.current === s) setPlaying(false); notify(); };
+    const onEnded = () => { if (sideRef.current === s) { stopReel(); setPlaying(false); } notify(); };
     const onErr = () => { void retry.handleError(el); };
     el.addEventListener('durationchange', onDur);
     el.addEventListener('loadedmetadata', onDur);
@@ -313,6 +402,8 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
 
   useEffect(() => () => {
     if (rafRef.current != null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafRef.current);
+    if (reelRef.current?.timer != null) clearTimeout(reelRef.current.timer);
+    reelRef.current = null;
     origRef.current?.pause();
     propRef.current?.pause();
     void ctxRef.current?.close().catch(() => undefined);
@@ -339,6 +430,7 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
       try { await el.play(); setPlaying(true); } catch { setPlaying(false); }
     },
     pause() {
+      stopReel();
       origRef.current?.pause();
       propRef.current?.pause();
       setPlaying(false);
@@ -350,13 +442,39 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
       const dest = to ?? other(from);
       if (dest === from) return Promise.resolve();
       const a = elOf(from);
-      return switchTo(dest, (lead) => mapAcross(from, (a?.currentTime ?? 0) + lead), false);
+      return switchTo(dest, (lead) => {
+        const at = (a?.currentTime ?? 0) + lead;
+        const d = mapAcross(from, at);
+        const r = reelRef.current; // inside a reel clip: keep its remaining length on the new side
+        if (r && d != null && !r.waiting) r.end = d + Math.max(0, r.end - at);
+        return d;
+      }, false).then(() => { if (reelRef.current && sideRef.current !== dest) stopReel(); });
     },
     /** Play `s` from `seconds` (click on a block = play from here). */
     playFrom(s: AbSide, seconds: number) {
+      stopReel();
       return switchTo(s, () => seconds, true);
     },
+    /** Seam Reel: play `clips` (PROPOSAL seconds) one after another, starting at `from`. */
+    startReel(clips: readonly ReelClipS[], from = 0) {
+      stopReel();
+      if (!clips.length || !propRef.current?.getAttribute('src') || !(loadedCutRef.current ?? cutRef.current)) return;
+      reelRef.current = { clips: [...clips], index: 0, end: 0, waiting: false, timer: null };
+      playClip(Math.max(0, Math.min(clips.length - 1, from)), 'proposal');
+    },
+    stopReel,
+    /** Step the running reel by one clip (clamped). */
+    stepReel(dir: -1 | 1) {
+      const r = reelRef.current;
+      if (!r) return;
+      if (r.timer != null) clearTimeout(r.timer);
+      playClip(Math.max(0, Math.min(r.clips.length - 1, r.index + dir)));
+    },
+    /** Index of the clip the reel is on, or -1 when it is not running. */
+    getReelIndex: () => reelRef.current?.index ?? -1,
+    getReelCount: () => reelRef.current?.clips.length ?? 0,
     seek(seconds: number) {
+      stopReel();
       const el = elOf(sideRef.current);
       if (el) el.currentTime = clampTime(el, seconds);
       notify();
@@ -368,6 +486,11 @@ export function useAbPlayer({ map, cut, originalUrl, proposalUrl }: Args) {
 }
 
 export type AbPlayer = ReturnType<typeof useAbPlayer>;
+
+/** Re-render when the reel moves: the clip index, or -1 when it is off. */
+export function useReelIndex(ab: Pick<AbPlayer, 'subscribe' | 'getReelIndex'>): number {
+  return useSyncExternalStore(ab.subscribe, ab.getReelIndex, () => -1);
+}
 
 /** Re-render with the audible time, quantized to 1/20 s (playhead + clock). */
 export function usePlayheadTime(ab: Pick<AbPlayer, 'subscribe' | 'getTime'>): number {

@@ -30,6 +30,10 @@ interface Props {
   onPlayFrom: (dstBar: number) => void;
   onCommitOrder: (order: OrderItem[]) => void;
   playhead?: ReactNode;
+  /** Ears First: the proposal hasn't been heard yet — ticks are dimmed, never hidden. */
+  earsFirst?: boolean;
+  /** Click / Enter on an abrupt tick (starts the Seam Reel at that change). */
+  onTickClick?: ((bar: number) => void) | undefined;
 }
 
 const pct = (bar: number, scale: number) => `${(bar / Math.max(1, scale)) * 100}%`;
@@ -97,6 +101,12 @@ export function ProposalRow(p: Props) {
         <Tooltip.Root key={`abrupt-${bar}`}>
           <Tooltip.Trigger asChild>
             <span className={s.abrupt} style={{ left: pct(bar, p.scaleBars) }} tabIndex={0}
+              data-ears={p.earsFirst ? 'pending' : 'shown'} data-clickable={p.onTickClick ? '' : undefined}
+              role={p.onTickClick ? 'button' : undefined}
+              onClick={p.onTickClick ? () => p.onTickClick?.(bar) : undefined}
+              onKeyDown={p.onTickClick ? (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); p.onTickClick?.(bar); }
+              } : undefined}
               aria-label={`Bar ${bar + 1}: this jump may sound abrupt`}>!</span>
           </Tooltip.Trigger>
           <Tooltip.Portal>

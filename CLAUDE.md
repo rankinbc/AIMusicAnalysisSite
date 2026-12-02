@@ -277,6 +277,14 @@ report's Track Info tab. Mix-only editing (whole sections / bar ranges) in this 
   colour. No grades or scores on arrangement; Structure checks are green/yellow only.
 - DJ intro/outro checks (and the soft `dj_intro` rule) read the per-bar `kick_bars` (PREP_VERSION 2) —
   harmonic share is NOT a melody detector (pads read melodic from bar 1). Thresholds: `check_config.py`.
+- Render v2 + hearing the change (PRPs/archive/2026-12-02_arrange-trust-and-hear-the-change.md): the default
+  join is a plain splice (`tail_beats` 0); a ring-out, when asked for, is band-split at 200 Hz so the low end
+  never doubles; a source-peak limiter replaces the hard clip; output is seeded-TPDF 16-bit; `RENDER_VERSION`
+  2 (old `r1` renders keep serving, no backfill). `join_scores` rows carry `chroma_dist` (key clash). Frontend:
+  Seam Reel ("Hear the changes", `seamReel.ts` + the reel engine in `useAbPlayer.ts`), transport keys
+  (`transportKeys.ts`: Space, A, R, `[` `]`, 1–9), beat-quantized equal-power flip (localStorage
+  `spectr.arrange.flipOnBeat`), Ears First (warnings dimmed until 3 s of the proposal has played;
+  sessionStorage `spectr.arrange.heard`), and a Try-again card on a failed Arranger turn.
 - Genre: the song's upload-time `genre_hint` reaches phase 2 via `worker/app/genre_hint.py` (free text →
   trance/house/techno/dnb, else None so auto-detect runs); the prep prefers a phase-2 correction, then
   the hint. Phase 3/6 fold half/double-time BPM reads (`octave_fold`).

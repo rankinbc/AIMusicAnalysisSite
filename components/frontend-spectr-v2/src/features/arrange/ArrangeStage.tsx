@@ -20,6 +20,7 @@ import { toggleLocked } from './sectionEdits';
 import { BarRuler } from './BarRuler';
 import { EnergyStrip } from './EnergyStrip';
 import type { CutList, OrderItem, PrepEditsBody, PrepUserEdits, ProposalDto, SongMap } from './types';
+import type { ReelControls } from './ArrangeTransport';
 import type { AbPlayer } from './useAbPlayer';
 
 import s from './ArrangeStage.module.css';
@@ -38,6 +39,12 @@ interface Props {
   onSelectProposal: (id: string) => void;
   onAddStems: () => void;
   onAddAls: () => void;
+  /** Ears First: the proposal hasn't been heard yet (warnings dimmed). */
+  earsFirst?: boolean;
+  /** Seam Reel of the playable proposal, or null. */
+  reel?: ReelControls | null;
+  flipOnBeat?: boolean;
+  onFlipOnBeat?: ((on: boolean) => void) | undefined;
 }
 
 const errMsg = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong.');
@@ -105,6 +112,9 @@ export function ArrangeStage(p: Props) {
   const hard = proposal?.findings.filter((f) => f.kind === 'hard') ?? [];
   const soft = proposal?.findings.filter((f) => f.kind === 'soft') ?? [];
   const firstAbrupt = diff?.abruptBars[0];
+  const earsFirst = Boolean(p.earsFirst && proposal);
+  const byEar = (diff?.abruptBars.length ?? 0) + soft.length;
+  const reel = p.reel ?? null;
 
   return (
     <section className={`card ${s.stage}`} aria-label="Arrangement stage">
@@ -158,6 +168,7 @@ export function ArrangeStage(p: Props) {
               <ProposalRow map={map} scaleBars={scaleBars} diff={diff} pieces={pieces}
                 live={side === 'proposal'} dimmed={side !== 'proposal'} shimmer={shimmer} editable={editable}
                 labels={labels} onPlayFrom={playProposalBar} onCommitOrder={commitOrder}
+                earsFirst={earsFirst} onTickClick={reel ? (bar) => reel.startAtBar(bar) : undefined}
                 tag={proposal.source === 'user_edit' ? <span className={`pill ${s.editedTag}`}>edited by you</span> : null}
                 playhead={p.playableCut
                   ? <RowPlayhead ab={ab} side={side} row="proposal" map={map} cut={p.playableCut} scaleBars={scaleBars} />
@@ -178,8 +189,13 @@ export function ArrangeStage(p: Props) {
               <span className={s.statusFail}>{proposal.error ?? 'This proposal couldn’t be rendered.'}</span>
             )}
             {hard.map((f, i) => <span key={`h${i}`} className={s.statusWarn}>{f.message}</span>)}
-            {soft.map((f, i) => <span key={`s${i}`}>{f.message}</span>)}
-            {firstAbrupt != null && (
+            {earsFirst && byEar > 0 && (
+              <span className={s.statusMuted}>
+                {byEar} {byEar === 1 ? 'thing' : 'things'} to check by ear · they show once you&rsquo;ve listened
+              </span>
+            )}
+            {!earsFirst && soft.map((f, i) => <span key={`s${i}`}>{f.message}</span>)}
+            {!earsFirst && firstAbrupt != null && (
               <span>
                 <b className={s.statusWarn}>!</b> <span className="mono">bar {firstAbrupt + 1}</span> · this jump may sound abrupt
                 <span className={s.statusMuted}> · cuts are joined with a short crossfade on the downbeat</span>
@@ -204,7 +220,8 @@ export function ArrangeStage(p: Props) {
       </Tooltip.Provider>
 
       <ArrangeTransport ab={ab} map={map} cut={p.playableCut} labels={labels}
-        proposalOrdinal={p.playableCut && proposal ? proposal.ordinal : null} />
+        proposalOrdinal={p.playableCut && proposal ? proposal.ordinal : null}
+        reel={reel} flipOnBeat={p.flipOnBeat ?? true} onFlipOnBeat={p.onFlipOnBeat} />
 
       {nudgeOpen && (
         <GridNudgeDialog open onOpenChange={setNudgeOpen} map={map}

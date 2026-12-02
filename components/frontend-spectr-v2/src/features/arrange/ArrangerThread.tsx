@@ -21,10 +21,15 @@ interface ArrangerThreadProps {
   onCancel: (messageId: string) => void;
   renderProposal: (p: ProposalDto) => ReactNode;
   threadRef: Ref<HTMLDivElement>;
+  /** The failed turn that offers Try again (the latest one), if any. */
+  retryableId?: string | null;
+  retryDisabled?: boolean;
+  onRetry?: (failedMessageId: string) => void;
 }
 
 export function ArrangerThread({
   items, messages, greeting, openQuestionId, busy, cancelPending, onAnswer, onCancel, renderProposal, threadRef,
+  retryableId = null, retryDisabled = false, onRetry,
 }: ArrangerThreadProps) {
   return (
     <div className={s.thread} ref={threadRef} aria-label="Arranger conversation">
@@ -70,7 +75,17 @@ export function ArrangerThread({
         if (m.status === 'failed') {
           return (
             <BotRow key={m.id} name="Arranger">
-              <div className={`${s.box} ${s.boxQuiet}`}>{m.content || 'Arranging is unavailable right now.'}</div>
+              <div className={`${s.box} ${s.boxQuiet} ${s.retryCard}`}>
+                <span>{m.content || 'Arranging is unavailable right now.'}</span>
+                {onRetry && retryableId === m.id && (
+                  <>
+                    <span className={s.retryNote}>Your request is still here.</span>
+                    <button type="button" className="btn sm" disabled={retryDisabled} onClick={() => onRetry(m.id)}>
+                      Try again
+                    </button>
+                  </>
+                )}
+              </div>
             </BotRow>
           );
         }

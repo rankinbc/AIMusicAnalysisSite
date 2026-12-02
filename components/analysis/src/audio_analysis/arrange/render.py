@@ -2,16 +2,24 @@
 
 Each piece is the source between its bar lines, joined to the next with an equal-power crossfade (10–30 ms,
 per join) centred on the bar line, so the cut is on the downbeat and nothing clicks. Extensions over the
-port: per-join settings, stereo, an outgoing-tail ring-out (the outgoing source keeps playing past its end
-for `tail_beats`, cos-faded, at `tail_gain_db`, under the incoming piece — so a reverb/delay tail is not
-chopped), a 1-bar ring-out after the last piece, and FLAC PCM_16 output. The render starts on bar 0 of the
-arrangement at t = 0 (the original's pickup before its downbeat is not carried)."""
+port: per-join settings, stereo, a 1-bar ring-out after the last piece, and FLAC PCM_16 output. The render
+starts on bar 0 of the arrangement at t = 0 (the original's pickup before its downbeat is not carried).
+
+Render v2 (PRPs/archive/…arrange-trust-and-hear-the-change.md):
+- The default join is a plain splice (`tail_beats` 0). An optional ring-out (`tail_beats` > 0: the outgoing
+  source keeps playing past its end, cos-faded, at `tail_gain_db`) is BAND-SPLIT: on a mix the source past a
+  piece's end is the original's next bar, so only what is above TAIL_LOW_CUT_HZ rings out; the lows follow
+  the plain crossfade and the kick and bass are never doubled.
+- A limiter holds the sum to the source's own peak. Copied audio can never exceed it, so the limiter only
+  acts where a join sums hotter than the master itself; everything else stays bit-identical.
+- The FLAC is 16-bit with seeded TPDF dither."""
 from __future__ import annotations
 
 from typing import Optional
 
 import numpy as np
-from scipy.signal import fftconvolve
+from scipy.ndimage import minimum_filter1d, uniform_filter1d
+from scipy.signal import butter, fftconvolve, sosfiltfilt
 
 from . import join_defaults as jd
 from .audio_io import SR, as_stereo, load_44k
@@ -50,6 +58,44 @@ def _envelope(body: int, h_in: int, h_out: int, tail: int, gain: float) -> np.nd
     if tail:
         e[n - tail:] = gain * np.cos(_quarter(tail))
     return e
+
+
+def _split_tail(seg: np.ndarray, sr: int, start: int, e_tail: np.ndarray, e_cut: np.ndarray) -> np.ndarray:
+    """One piece (fade-in + body + fade-out + ring-out) weighted so that, from `start` on, the band under
+    TAIL_LOW_CUT_HZ follows `e_cut` (the no-tail envelope) and the rest follows `e_tail`. The two bands are
+    complementary (high = x − low), and before `start` both envelopes are equal, so the body is exact."""
+    out = seg * e_tail[None, :]
+    w = seg[:, start:]
+    sos = butter(4, jd.TAIL_LOW_CUT_HZ / (sr / 2.0), btype="low", output="sos")
+    if w.shape[1] <= 3 * (2 * sos.shape[0] + 1):  # too short for filtfilt's padding: keep the plain ring-out
+        return out
+    low = sosfiltfilt(sos, w, axis=1).astype(np.float32)
+    out[:, start:] = low * e_cut[None, start:] + (w - low) * e_tail[None, start:]
+    return out
+
+
+def _limit(out: np.ndarray, ceiling: float, sr: int) -> tuple[np.ndarray, int]:
+    """Hold |out| to `ceiling` with a smooth gain: the required gain per sample, min-held over 2W+1 samples
+    then box-averaged over W+1 (W = LIMIT_WINDOW_MS) — an average of values that are each ≤ the required
+    gain at every sample they cover, so the result never exceeds it. Returns (audio, samples changed)."""
+    peak = np.max(np.abs(out), axis=0)
+    need = np.minimum(1.0, ceiling / np.maximum(peak, 1e-12))
+    if float(need.min()) >= 1.0:
+        return out, 0  # nothing over the ceiling: untouched
+    w = max(1, int(jd.LIMIT_WINDOW_MS / 1000.0 * sr))
+    held = minimum_filter1d(need, size=2 * w + 1, mode="nearest")
+    g = np.minimum(uniform_filter1d(held, size=w + 1, mode="nearest"), need)
+    touched = g < 1.0
+    out = out.copy()
+    out[:, touched] *= g[touched].astype(np.float32)[None, :]
+    return out, int(np.count_nonzero(touched))
+
+
+def _to_pcm16_tpdf(x: np.ndarray) -> np.ndarray:
+    """float [-1, 1] → int16 with ±1 LSB triangular dither. Seeded: renders are reproducible."""
+    rng = np.random.default_rng(jd.DITHER_SEED)
+    tpdf = rng.random(x.shape, dtype=np.float32) - rng.random(x.shape, dtype=np.float32)
+    return np.clip(np.round(x * 32767.0 + tpdf), -32768, 32767).astype(np.int16)
 
 
 def _reverse_swell(head: np.ndarray, sr: int, bar_n: int) -> np.ndarray:
@@ -113,7 +159,13 @@ def render_audio(src: np.ndarray, sr: int, grid: Grid, cut_list: dict) -> tuple[
         s1 = int(round(grid.bar_time(int(p["src_bar"]) + int(p["bars"])) * sr))
         d0 = int(round(int(p["dst_bar"]) * grid.bar_s * sr))
         seg = _segment(src, s0 - h_in, s1 + h_out + tail)
-        seg *= _envelope(s1 - s0, h_in, h_out, tail, gain)[None, :]
+        env = _envelope(s1 - s0, h_in, h_out, tail, gain)
+        if tail and not last:
+            cut = np.concatenate([_envelope(s1 - s0, h_in, h_out, 0, gain), np.zeros(tail, np.float32)])
+            pad = int(round(grid.beat_s * sr))  # filter settling room before the fade-out starts
+            seg = _split_tail(seg, sr, max(0, h_in + (s1 - s0) - h_out - pad), env, cut)
+        else:
+            seg *= env[None, :]
         o = d0 - h_in
         lo = max(o, 0)
         out[:, lo: o + seg.shape[1]] += seg[:, lo - o:]
@@ -127,13 +179,15 @@ def render_audio(src: np.ndarray, sr: int, grid: Grid, cut_list: dict) -> tuple[
                      "dst_bar": int(p["dst_bar"]), "src_s": round(s0 / sr, 5), "dst_s": round(d0 / sr, 5),
                      "reverse_swell": bool(swell)})
     out = out[:, :n_out]
+    out, limited = _limit(out, min(1.0, float(np.max(np.abs(src))) if src.size else 1.0), sr)
     edge = min(int(jd.EDGE_S * sr), n_out // 2)
     if edge:
         out[:, :edge] *= np.linspace(0.0, 1.0, edge, dtype=np.float32)
         out[:, n_out - edge:] *= np.linspace(1.0, 0.0, edge, dtype=np.float32)
     np.clip(out, -1.0, 1.0, out=out)
     meta = {"render_version": jd.RENDER_VERSION, "tempo": grid.tempo, "bar_s": round(grid.bar_s, 6),
-            "seconds": round(n_out / sr, 4), "body_seconds": round(body_n / sr, 4), "segments": rows}
+            "seconds": round(n_out / sr, 4), "body_seconds": round(body_n / sr, 4), "segments": rows,
+            "limited_ms": round(limited / sr * 1000.0, 1)}
     return out, meta
 
 
@@ -148,5 +202,5 @@ def render_cut_list(audio_path: str, song_map: dict, cut_list: dict, out_path: s
     grid = Grid.from_song(song_map["song"])
     rendered, meta = render_audio(audio, SR, grid, cut_list)
     scores = score_joins(audio, rendered, SR, song_map, cut_list)
-    sf.write(out_path, rendered.T, SR, format="FLAC", subtype="PCM_16")
+    sf.write(out_path, _to_pcm16_tpdf(rendered).T, SR, format="FLAC", subtype="PCM_16")
     return {"seconds": meta["seconds"], "join_scores": scores}

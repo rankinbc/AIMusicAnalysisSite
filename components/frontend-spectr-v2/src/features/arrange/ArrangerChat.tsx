@@ -23,6 +23,8 @@ import {
   buildThread,
   openQuestionId,
   pendingAssistant,
+  retryRequestFor,
+  retryableMessageId,
   tryAnotherText,
   undoTarget,
   type ArrangerModeLabel,
@@ -30,7 +32,7 @@ import {
 import { ArrangerThread } from './ArrangerThread';
 import { ProposalCard } from './ProposalCard';
 import { StarterChips } from './StarterChips';
-import type { ArrangeSessionDto, ProposalDto } from './types';
+import type { ArrangeMode, ArrangeSessionDto, ProposalDto } from './types';
 
 import s from './ArrangerChat.module.css';
 
@@ -40,6 +42,9 @@ export interface ArrangerChatProps {
   selectedProposalId: string | null;
   onSelectProposal: (id: string | null) => void;
   initialAsk?: string;
+  /** Seam Reel for the active proposal: how many changes, and the start. */
+  changeCount?: number;
+  onHearChanges?: (() => void) | undefined;
 }
 
 const MAX_LEN = 1000;
@@ -54,7 +59,9 @@ function sendErrorCopy(err: unknown): string {
   return 'Couldn’t send that to the Arranger. Try again.';
 }
 
-export function ArrangerChat({ versionId, session, selectedProposalId, onSelectProposal, initialAsk }: ArrangerChatProps) {
+export function ArrangerChat({
+  versionId, session, selectedProposalId, onSelectProposal, initialAsk, changeCount = 0, onHearChanges,
+}: ArrangerChatProps) {
   const [mode, setMode] = useState<ArrangerModeLabel>('Normal');
   const [input, setInput] = useState(initialAsk ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -92,11 +99,12 @@ export function ArrangerChat({ versionId, session, selectedProposalId, onSelectP
     if (el) el.scrollTop = el.scrollHeight;
   }, [lastKey]);
 
-  const sendText = (content: string, answerTo?: string) => {
+  /** `wireMode` overrides the selected mode (a retry re-sends in the failed turn's own mode). */
+  const sendText = (content: string, answerTo?: string, wireMode?: ArrangeMode) => {
     const text = content.trim().slice(0, MAX_LEN);
     if (!text || busy || !prepReady) return;
     send.mutate(
-      { content: text, mode: MODE_WIRE[mode], ...(answerTo ? { answerTo } : {}) },
+      { content: text, mode: wireMode ?? MODE_WIRE[mode], ...(answerTo ? { answerTo } : {}) },
       { onError: (err) => toast.error(sendErrorCopy(err)) },
     );
   };
@@ -125,6 +133,7 @@ export function ArrangerChat({ versionId, session, selectedProposalId, onSelectP
         onTryAnother={() => sendText(tryAnotherText(p.ordinal))}
         onUndo={() => onSelectProposal(target)}
         onSelect={() => onSelectProposal(p.id)}
+        {...(isActive && onHearChanges ? { changeCount, onHearChanges } : {})}
       />
     );
   };
@@ -184,6 +193,12 @@ export function ArrangerChat({ versionId, session, selectedProposalId, onSelectP
         onCancel={(id) => cancel.mutate(id, { onError: () => toast.error('Couldn’t cancel. Try again.') })}
         renderProposal={renderProposal}
         threadRef={threadRef}
+        retryableId={retryableMessageId(session)}
+        retryDisabled={busy || !prepReady}
+        onRetry={(id) => {
+          const r = retryRequestFor(session, id);
+          if (r) sendText(r.content, undefined, r.mode);
+        }}
       />
 
       {unavailable && (

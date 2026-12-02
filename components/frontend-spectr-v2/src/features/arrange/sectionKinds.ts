@@ -44,3 +44,8 @@ export function sectionHover(map: SongMap, s: SongMapSection): string {
   const t1 = barTime(map, s.start_bar + s.bars);
   return `bars ${barRange(s.start_bar, s.bars)} · ${fmtTime(t0)}–${fmtTime(t1)}`;
 }
+
+/** "D min" → "D minor": in the mono font the short form reads like "0 min". */
+export function keyText(k: string): string {
+  return k.replace(/ min$/, ' minor').replace(/ maj$/, ' major');
+}

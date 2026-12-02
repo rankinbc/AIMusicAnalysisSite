@@ -25,6 +25,9 @@ export interface ProposalCardProps {
   onTryAnother: () => void;
   onUndo: () => void;
   onSelect: () => void;
+  /** Seam Reel: places this proposal differs from the original's flow. */
+  changeCount?: number;
+  onHearChanges?: (() => void) | undefined;
 }
 
 export function ProposalCard(props: ProposalCardProps) {
@@ -52,6 +55,7 @@ function CompactRow({ proposal: p, songMap, kept, onSelect }: ProposalCardProps)
 
 function FullCard({
   proposal: p, songMap, kept, busy, canUndo, keepPending = false, onKeep, onTryAnother, onUndo,
+  changeCount = 0, onHearChanges,
 }: ProposalCardProps) {
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
@@ -142,6 +146,12 @@ function FullCard({
       )}
 
       <div className={s.actions}>
+        {onHearChanges && changeCount > 0 && p.status === 'ready' && (
+          <button type="button" className="btn sm" onClick={onHearChanges}
+            title="Plays the bars around every change, back to back (R)">
+            Hear the changes · <span className="mono">{changeCount}</span>
+          </button>
+        )}
         <button type="button" className={`btn primary sm ${s.keepBtn}`} onClick={onKeep}
           disabled={kept || keepPending || p.status !== 'ready'}>
           {kept ? 'Kept' : 'Keep'}
