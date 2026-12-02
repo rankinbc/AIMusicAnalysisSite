@@ -71,8 +71,9 @@ def test_fallback_model_after_primary_exhausted(configure, metered, monkeypatch)
     result = _run(gateway.complete(system="s", user="u", purpose="specialist"))
     assert result.text == "from fallback"
     assert result.model == "claude-haiku-4-5"
-    # primary: 1 + 1 retry = 2 calls; fallback: 1 success = 1 → 3 total
-    assert len(msgs.calls) == 3
+    # A timeout is not retried on the same model when a fallback exists:
+    # primary 1 call, fallback 1 success → 2 total.
+    assert len(msgs.calls) == 2
     assert len(metered) == 1
     assert metered[0]["model"] == "claude-haiku-4-5"
 
@@ -250,3 +251,58 @@ def test_fake_mode_still_advances_breaker_state(configure, metered, monkeypatch)
     _run(gateway.complete(system="s", user="u", purpose="specialist",
                           prompt_slug="low_end"))
     assert budget._breaker.consecutive_errors == 0
+
+
+# ── timeout budget (PRPs/structure-detection-background-ux Task B) ──────────
+# A call makes at most MAX_TIMEOUT_ATTEMPTS timed-out attempts in total, so it
+# always fits the actors' time limit (settings.llm_actor_time_limit_ms).
+
+def test_timeouts_are_bounded_across_primary_and_fallback(configure, metered, monkeypatch):
+    configure(llm_max_retries=2, llm_default_model="primary-m", llm_fallback_model="fallback-m")
+    msgs = install_fake_client(monkeypatch, lambda n, kw: LlmTimeoutError("slow"))
+    with pytest.raises(LlmInvocationError):
+        _run(gateway.complete(system="s", user="u", purpose="specialist"))
+    assert [c["model"] for c in msgs.calls] == ["primary-m", "fallback-m"]
+    assert len(metered) == 1 and metered[0]["outcome"] == "error"
+
+
+def test_single_model_timeout_gets_exactly_one_more_try(configure, metered, monkeypatch):
+    configure(llm_max_retries=5, llm_default_model="m1", llm_fallback_model="m1")
+    msgs = install_fake_client(monkeypatch, lambda n, kw: LlmTimeoutError("slow"))
+    with pytest.raises(LlmInvocationError):
+        _run(gateway.complete(system="s", user="u", purpose="specialist"))
+    assert len(msgs.calls) == 2
+
+
+def test_server_errors_keep_the_full_retry_budget(configure, metered, monkeypatch):
+    from app.llm.errors import LlmServerError
+
+    configure(llm_max_retries=2, llm_default_model="m1", llm_fallback_model="m1")
+    monkeypatch.setattr(gateway, "_RETRY_BASE_S", 0)
+    msgs = install_fake_client(monkeypatch, lambda n, kw: LlmServerError("503"))
+    with pytest.raises(LlmInvocationError):
+        _run(gateway.complete(system="s", user="u", purpose="specialist"))
+    assert len(msgs.calls) == 3
+
+
+def test_actor_time_limits_cover_the_timeout_budget(configure):
+    from app.coach_actor import coach_reply
+    from app.llm import settings as llm_settings
+    from app.triage_actor import run_triage
+    from app.verdict_actor import run_specialist
+
+    s = llm_settings.get_llm_settings()
+    floor_ms = llm_settings.MAX_TIMEOUT_ATTEMPTS * s.llm_timeout_s * 1000
+    for actor in (run_specialist, coach_reply, run_triage):
+        assert actor.options["time_limit"] > floor_ms, actor.actor_name
+
+
+def test_time_limit_helper_tracks_settings():
+    from app.llm.settings import LlmSettings, llm_actor_time_limit_ms
+
+    api = LlmSettings(llm_timeout_s=100, use_claude_cli=False)
+    assert llm_actor_time_limit_ms(settings=api) == (2 * 100 + 60) * 1000
+    assert llm_actor_time_limit_ms(calls=2, settings=api) == (4 * 100 + 60) * 1000
+    # Dev CLI transport serializes calls behind one lock: allow for the queue.
+    cli = LlmSettings(llm_timeout_s=100, use_claude_cli=True)
+    assert llm_actor_time_limit_ms(settings=cli) == (2 * 100 + 60 + 4 * 100) * 1000

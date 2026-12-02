@@ -139,10 +139,25 @@ function percentileLine(d: Phase6Data | undefined, genre: string | undefined): P
 function arrangementLine(d: Phase7Data | undefined): PhaseLine | null {
   if (!d) return null;
   if (d.arrangement_status === 'pending') {
-    return line('p7:pending', ['Structure detection runs in the background — the arrangement fills in when it lands.']);
+    return line('p7:pending', [
+      'Structure mapping keeps running in the background — it can take a few minutes on a long track. You don’t need to wait for it.',
+    ]);
   }
-  if (d.arrangement_status === 'unavailable' || d.arrangement_status === 'failed') {
-    return line('p7:settled', ['I couldn’t detect a clear structure, so the arrangement isn’t graded.']);
+  // Never worded as the track lacking structure: the mapper is absent or
+  // could not finish — the track is fine.
+  if (d.arrangement_status === 'unavailable') {
+    return line('p7:settled', [
+      'Structure mapping isn’t available on this server, so the arrangement isn’t graded.',
+    ]);
+  }
+  if (d.arrangement_status === 'failed') {
+    const text =
+      d.arrangement_error_code === 'too_long'
+        ? 'This track’s too long for my structure mapper here, so the arrangement isn’t graded — everything else is in.'
+        : d.arrangement_error_code === 'out_of_memory'
+          ? 'My structure mapper ran out of memory on this one, so the arrangement isn’t graded — everything else is in.'
+          : 'Structure mapping didn’t finish, so the arrangement isn’t graded — everything else is in.';
+    return line('p7:settled', [text]);
   }
   if (!d.grade) return null;
   return line('p7:settled', [

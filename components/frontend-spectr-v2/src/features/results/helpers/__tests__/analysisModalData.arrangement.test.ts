@@ -15,10 +15,21 @@ function finalJsonWithPhase7(data: Record<string, unknown>): FinalJson {
 }
 
 describe('derivePhaseRows — phase 7 (arrangement)', () => {
-  it('shows a terminal "couldn’t detect structure" and no grade when unavailable', () => {
+  it('pending: says it runs in the background and does not hold up the report', () => {
+    const phase7 = derivePhaseRows(finalJsonWithPhase7({ arrangement_status: 'pending' })).find(
+      (r) => r.phase === 7,
+    );
+    expect(phase7?.pending).toBe(true);
+    expect(phase7?.detail).toBe('Mapping song structure — can take a few minutes');
+    expect(phase7?.note).toContain('doesn’t hold up your report');
+  });
+
+  it('unavailable: terminal, no grade, and never blames the track', () => {
     const rows = derivePhaseRows(finalJsonWithPhase7({ arrangement_status: 'unavailable' }));
     const phase7 = rows.find((r) => r.phase === 7);
-    expect(phase7?.detail).toBe('Couldn’t detect structure');
+    expect(phase7?.detail).toBe('Structure mapping not available');
+    expect(phase7?.note).toContain('isn’t available on this server');
+    expect(`${phase7?.detail} ${phase7?.note}`).not.toMatch(/couldn’t detect|clear structure/i);
     expect(phase7?.unavailable).toBe(true);
     expect(phase7?.pending).toBeUndefined();
     expect(phase7?.kv).toEqual([]);
@@ -27,15 +38,33 @@ describe('derivePhaseRows — phase 7 (arrangement)', () => {
     expect(phase7?.detail).not.toContain('—');
   });
 
-  it('maps a failed background job to the same terminal state (no spinner)', () => {
-    const rows = derivePhaseRows(
-      finalJsonWithPhase7({ arrangement_status: 'failed', arrangement_error: 'OOM' }),
-    );
-    const phase7 = rows.find((r) => r.phase === 7);
-    expect(phase7?.detail).toBe('Couldn’t detect structure');
-    expect(phase7?.unavailable).toBe(true);
-    expect(phase7?.pending).toBeUndefined();
-    expect(phase7?.note).toContain('OOM');
+  it('failed: terminal (no spinner), copy by typed code', () => {
+    const p7 = (code?: string) =>
+      derivePhaseRows(
+        finalJsonWithPhase7({
+          arrangement_status: 'failed',
+          ...(code ? { arrangement_error_code: code } : {}),
+        }),
+      ).find((r) => r.phase === 7);
+    expect(p7()?.detail).toBe('Couldn’t map structure');
+    expect(p7()?.unavailable).toBe(true);
+    expect(p7()?.pending).toBeUndefined();
+    expect(p7('too_long')?.detail).toBe('Track too long for structure mapping here');
+    expect(p7('out_of_memory')?.detail).toBe('Structure mapping ran out of memory');
+    expect(p7('timeout')?.detail).toBe('Structure mapping took too long');
+    expect(p7('error')?.detail).toBe('Couldn’t map structure');
+    expect(p7('something_new')?.detail).toBe('Couldn’t map structure');
+  });
+
+  it('failed: the server reason string is NEVER rendered (old rows hold paths / exception text)', () => {
+    const leak = 'RuntimeError: C:/data/audio/u1/track.wav docker exit 137';
+    const phase7 = derivePhaseRows(
+      finalJsonWithPhase7({ arrangement_status: 'failed', arrangement_error: leak }),
+    ).find((r) => r.phase === 7);
+    const text = JSON.stringify(phase7);
+    expect(text).not.toContain('RuntimeError');
+    expect(text).not.toContain('track.wav');
+    expect(text).not.toContain('137');
   });
 
   it('still shows a grade when the arrangement was actually scored', () => {

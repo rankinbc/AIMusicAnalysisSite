@@ -79,7 +79,12 @@ def _structure(args, kwargs, reason, exc):
     fail_job_row(arg(args, kwargs, 0, "structure_job_id"), reason, exc)
     aid = arg(args, kwargs, 1, "analysis_id")
     if aid is not None:
-        structure_actor.mark_arrangement_failed(uuid.UUID(str(aid)), describe(reason, exc))
+        # A code, never describe(reason, exc): this lands in the report the
+        # browser renders. The raw text is on the job row (fail_job_row above).
+        structure_actor.mark_arrangement_failed(
+            uuid.UUID(str(aid)),
+            "timeout" if reason == give_up.REASON_TIMED_OUT else "error",
+        )
 
 
 @on_give_up("classify_stems")

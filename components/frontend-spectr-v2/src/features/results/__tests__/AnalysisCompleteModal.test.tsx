@@ -24,7 +24,8 @@ vi.mock('../../../ui/SpecialistBot', () => ({
 }));
 
 import type { FinalJson, RoutingPlanDto, SpecialistStatus, VerdictDto } from '../../../api/types';
-import { AnalysisCompleteModal, PLAN_WAIT_MS, SETTLE_WAIT_MS } from '../AnalysisCompleteModal';
+import { AnalysisCompleteModal } from '../AnalysisCompleteModal';
+import { EARLY_OPEN_MS } from '../helpers/report-ready';
 import { resetNarrationLogs } from '../useLiveNarration';
 
 const fj = {
@@ -150,15 +151,54 @@ describe('AnalysisCompleteModal (complete)', () => {
     expect(within(rows[4]!).getByText('No reference attached')).toBeTruthy();
   });
 
-  it('a settled arrangement is terminal ("Couldn’t detect structure"), never a spinner', () => {
+  it('a pending arrangement is a calm background step: pulsing dot, no spinner, says it won’t hold up the report', () => {
+    renderModal();
+    const row = within(screen.getByTestId('acm-steps')).getByText('Arrangement').closest('li')!;
+    expect(row.getAttribute('data-status')).toBe('background');
+    expect(row.querySelector('[class*="spin"]')).toBeNull();
+    expect(within(row).getByTestId('acm-bg-dot')).toBeTruthy();
+    expect(row.textContent).toContain('can take a few minutes');
+    expect(within(row).getByTestId('acm-step-note').textContent).toContain('doesn’t hold up your report');
+    // …and the pinned dock names it too.
+    const bg = screen.getByTestId('acm-bg-row');
+    expect(bg.textContent).toContain('Arrangement');
+    expect(bg.textContent).toContain('won’t hold up your report');
+  });
+
+  it('a failed arrangement never shows the server reason string', () => {
+    const failed = {
+      ...fj,
+      phases: fj.phases!.map((p) =>
+        p.phase === 7
+          ? {
+              ...p,
+              data: {
+                arrangement_status: 'failed',
+                arrangement_error_code: 'out_of_memory',
+                arrangement_error: 'RuntimeError: /data/audio/u/track.wav exit 137',
+              },
+            }
+          : p,
+      ),
+    } as FinalJson;
+    renderModal({ fj: failed });
+    const row = within(screen.getByTestId('acm-steps')).getByText('Arrangement').closest('li')!;
+    expect(row.textContent).toContain('ran out of memory');
+    expect(document.body.textContent).not.toContain('RuntimeError');
+    expect(document.body.textContent).not.toContain('track.wav');
+    expect(screen.queryByTestId('acm-bg-row')).toBeNull();
+  });
+
+  it('a settled arrangement is terminal ("not available"), never a spinner', () => {
     const settled = {
       ...fj,
       phases: fj.phases!.map((p) => (p.phase === 7 ? { ...p, data: { arrangement_status: 'unavailable' } } : p)),
     } as FinalJson;
     renderModal({ fj: settled });
-    const row = screen.getByText('Arrangement').closest('li')!;
+    const row = within(screen.getByTestId('acm-steps')).getByText('Arrangement').closest('li')!;
     expect(row.getAttribute('data-status')).toBe('unavailable');
-    expect(row.textContent).toContain('Couldn’t detect structure');
+    expect(row.textContent).toContain('Structure mapping not available');
+    expect(row.textContent).not.toContain('Couldn’t detect');
     expect(row.querySelector('[class*="spin"]')).toBeNull();
   });
 
@@ -195,8 +235,24 @@ describe('AnalysisCompleteModal (complete)', () => {
       expect(rows.map((r) => r.getAttribute('data-state'))).toEqual(['done', 'failed', 'running']);
       expect(rows[0]!.textContent).toContain('3 findings');
       expect(rows[1]!.textContent).toContain('didn’t finish');
-      expect(cta().disabled).toBe(true);
-      expect(screen.getByTestId('acm-ai-block').textContent).toContain('AI specialists 2/3');
+      // Owner ruling 2026-12-02: the first specialist back unlocks the report;
+      // the row keeps its spinner and says the rest are still working.
+      expect(cta().disabled).toBe(false);
+      const ai = screen.getByTestId('acm-ai-block');
+      expect(ai.textContent).toContain('AI specialists 2/3');
+      expect(ai.textContent).toContain('still working — they’ll appear in your report as they finish');
+      expect(ai.querySelector('[class*="spin"]')).not.toBeNull();
+      expect(chatText()).toContain('the rest of the specialists will keep reporting in the full report');
+      expect(chatText()).not.toContain('We have a good enough analysis');
+    });
+
+    it('a failed specialist has a Retry button', () => {
+      const onRetrySpecialist = vi.fn();
+      renderModal({ ...mixed, onRetrySpecialist });
+      const rows = within(screen.getByTestId('acm-specialists')).getAllByRole('listitem');
+      expect(within(rows[0]!).queryByTestId('acm-spec-retry')).toBeNull();
+      fireEvent.click(within(rows[1]!).getByTestId('acm-spec-retry'));
+      expect(onRetrySpecialist).toHaveBeenCalledWith('low_end');
     });
 
     it('all settled (one failed): CTA enabled, coach done, mascot calm', () => {
@@ -213,7 +269,7 @@ describe('AnalysisCompleteModal (complete)', () => {
 
     it('a pending arrangement blocks neither the specialist stage nor the CTA', () => {
       renderModal(allSettled); // fj's phase 7 is still 'pending'
-      expect(screen.getByText('Arrangement').closest('li')!.getAttribute('data-status')).toBe('background');
+      expect(within(screen.getByTestId('acm-steps')).getByText('Arrangement').closest('li')!.getAttribute('data-status')).toBe('background');
       expect(screen.getByTestId('acm-specialists')).toBeTruthy();
       expect(cta().disabled).toBe(false);
     });
@@ -234,29 +290,42 @@ describe('AnalysisCompleteModal (complete)', () => {
       expect(screen.getByTestId('acm-ai-block').textContent).toContain('one at a time');
     });
 
-    it('safety valve: "Open report now" after the settle timeout', () => {
+    it('early open: nobody reported yet → the report still unlocks after EARLY_OPEN_MS', () => {
       vi.useFakeTimers();
       const { props } = renderModal(allRunning);
-      expect(screen.queryByText('Open report now')).toBeNull();
       act(() => {
-        vi.advanceTimersByTime(SETTLE_WAIT_MS + 2000);
+        vi.advanceTimersByTime(EARLY_OPEN_MS - 5000);
       });
-      fireEvent.click(screen.getByText('Open report now'));
-      expect(props.onViewReport).toHaveBeenCalledTimes(1);
       expect(cta().disabled).toBe(true);
-    });
-
-    it('safety valve: "Open report now" when triage never produces a plan', () => {
-      vi.useFakeTimers();
-      renderModal();
-      act(() => {
-        vi.advanceTimersByTime(PLAN_WAIT_MS - 5000);
-      });
-      expect(screen.queryByText('Open report now')).toBeNull();
       act(() => {
         vi.advanceTimersByTime(7000);
       });
-      expect(screen.getByText('Open report now')).toBeTruthy();
+      expect(cta().disabled).toBe(false);
+      expect(screen.getByTestId('acm-ai-block').textContent).toContain('AI specialists 0/3');
+      expect(screen.getByTestId('acm-ai-block').textContent).toContain('still working');
+      expect(chatText()).toContain('the rest of the specialists will keep reporting in the full report');
+      fireEvent.click(cta());
+      expect(props.onViewReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('early open: triage never produces a plan → unlocks after EARLY_OPEN_MS, honestly', () => {
+      vi.useFakeTimers();
+      renderModal();
+      expect(cta().disabled).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(EARLY_OPEN_MS + 2000);
+      });
+      expect(cta().disabled).toBe(false);
+      expect(screen.getByTestId('acm-ai-block').textContent).toContain('still picking who to consult');
+    });
+
+    it('there is no separate "Open report now" escape link any more', () => {
+      vi.useFakeTimers();
+      renderModal(allRunning);
+      act(() => {
+        vi.advanceTimersByTime(10 * 60_000);
+      });
+      expect(screen.queryByText('Open report now')).toBeNull();
     });
   });
 
@@ -291,7 +360,10 @@ describe('AnalysisCompleteModal (complete)', () => {
         runningSlugs: new Set(['stereo_phase', 'low_end']),
         verdicts: [ruleVerdict, verdict('loudness', 'Too quiet for club play', 'severe')],
       });
-      const last = screen.getAllByTestId('acm-chat-msg').at(-1)!;
+      // The first specialist back also earns the closer (early open) — the
+      // closer stays last, the specialist's message sits just above it.
+      expect(chatIds().at(-1)).toBe('all-done');
+      const last = screen.getAllByTestId('acm-chat-msg').at(-2)!;
       expect(last.getAttribute('data-msg-id')).toBe('back:loudness');
       expect(last.getAttribute('data-speaker')).toBe('loudness');
       expect(within(last).getByTestId('spec-bot').getAttribute('data-label')).toBe('Loudness');

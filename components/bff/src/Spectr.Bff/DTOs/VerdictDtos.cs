@@ -52,8 +52,8 @@ public sealed record VerdictDto(
 // "idle"    = no verdict yet for (analysisId, slug).
 // "cached"  = a verdict row exists.
 // "failed"  = a fail-marker verdict exists (specialist run blew up).
-// "running" is NEVER returned by the BFF — the frontend tracks it locally
-//  between click and the next successful poll.
+// "running" is never a STATUS value — the frontend tracks its own dispatches
+//  locally, and VerdictsListResponse.InFlight names runs it did not start.
 public sealed record SpecialistStatus(string Slug, string Status);
 
 // Triage-step output: which specialists the LLM thinks are worth running
@@ -88,7 +88,11 @@ public sealed record VerdictsListResponse(
     RoutingPlanDto? RoutingPlan,
     // Null on a healthy report. Non-null → render the degradation banner
     // + offline-coach copy; verdicts list contains rule-engine fallback rows.
-    DegradationNoticeDto? Degradation);
+    DegradationNoticeDto? Degradation,
+    // Routed specialists with a run in flight and no verdict yet. Lets a page
+    // that did not dispatch them (reload, second tab) show "still analyzing"
+    // instead of a findings list that looks final. Null/empty when none.
+    IReadOnlyList<string>? InFlight = null);
 
 public sealed record RunSpecialistResponse(string Status);  // "queued" | "exists"
 

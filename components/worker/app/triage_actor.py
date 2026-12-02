@@ -45,6 +45,7 @@ from .db_sync import SessionFactory
 from .llm import gateway
 from .llm.gateway import LlmBudgetExceeded, LlmError
 from .llm.job_tier import tier_for_analysis
+from .llm.settings import llm_actor_time_limit_ms
 from .verdict_lib.degraded import (
     run_rule_engine_for_analysis,
     write_degradation_notice,
@@ -61,7 +62,8 @@ logger = logging.getLogger(__name__)
     actor_name="run_triage",
     queue_name="ai",  # interactive LLM lane — never behind batch DSP (see dramatiq_app)
     max_retries=1,
-    time_limit=180_000,  # 3 minutes
+    # Covers the gateway's own retry budget — see llm_actor_time_limit_ms.
+    time_limit=llm_actor_time_limit_ms(),
 )
 def run_triage(analysis_id: str) -> None:
     """See module docstring."""

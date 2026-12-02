@@ -10,7 +10,7 @@ import {
   type SpecialistGroup,
 } from './helpers/specialists';
 
-type SpecStatus = 'idle' | 'running' | 'cached' | 'locked';
+type SpecStatus = 'idle' | 'running' | 'cached' | 'failed' | 'locked';
 
 interface SpecialistTeamModalProps {
   /** Slugs whose verdicts already landed (status ≠ idle on the server). */
@@ -26,6 +26,10 @@ interface SpecialistTeamModalProps {
   hasStems: boolean;
   credits: number | null;
   onRun: (slug: string) => void;
+  /** Slugs whose last run failed — shown as "Didn't finish" with Retry,
+   *  never as "Cached · No findings". */
+  failedSlugs?: ReadonlySet<string>;
+  onRetry?: (slug: string) => void;
   onClose: () => void;
   /** 'ran' = open on the "Already run" tab (the "N specialists run" chips).
    *  Default: the first tab holding a recommended specialist. */
@@ -72,6 +76,8 @@ export function SpecialistTeamModal({
   hasStems,
   credits,
   onRun,
+  failedSlugs,
+  onRetry,
   onClose,
   initialView = 'roster',
 }: SpecialistTeamModalProps) {
@@ -81,6 +87,7 @@ export function SpecialistTeamModal({
   const statusOf = (slug: string, needsStems: boolean | undefined): SpecStatus => {
     if (needsStems && !hasStems) return 'locked';
     if (runningSlugs.has(slug)) return 'running';
+    if (failedSlugs?.has(slug)) return 'failed';
     if (ranSlugs.has(slug)) return 'cached';
     return 'idle';
   };
@@ -156,6 +163,8 @@ export function SpecialistTeamModal({
             ? hits.join(' · ') || (found > 0 ? 'See the Findings tab' : 'No findings')
             : status === 'running'
               ? 'Running…'
+              : status === 'failed'
+                ? 'Didn’t finish — select to retry'
               : status === 'locked'
                 ? 'Upload stems to enable'
                 : rec
@@ -175,6 +184,8 @@ export function SpecialistTeamModal({
           <span className="srr-found">
             {found} finding{found === 1 ? '' : 's'}
           </span>
+        ) : status === 'failed' ? (
+          <span className="srr-found">didn’t finish</span>
         ) : status === 'locked' ? (
           <span className="srr-found">needs stems</span>
         ) : (
@@ -314,6 +325,8 @@ export function SpecialistTeamModal({
                       {GROUP_DESC[selSpec.group]}
                       {status === 'cached'
                         ? ` · already run${found > 0 ? ` — ${found} finding${found === 1 ? '' : 's'}` : ''}.`
+                        : status === 'failed'
+                          ? ' · didn’t finish last time — retry is free.'
                         : status === 'locked'
                           ? ' · locked — upload stems to enable.'
                           : ''}
@@ -328,6 +341,16 @@ export function SpecialistTeamModal({
                       </span>
                       Running…
                     </span>
+                  ) : status === 'failed' && onRetry ? (
+                    <button
+                      type="button"
+                      className="ssb-run"
+                      onClick={() => onRetry(selSpec.slug)}
+                      data-testid="spec-team-retry"
+                    >
+                      <Icon name="bolt" size={13} />
+                      Retry
+                    </button>
                   ) : (
                     <button
                       type="button"

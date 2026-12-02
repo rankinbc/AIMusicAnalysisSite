@@ -100,6 +100,34 @@ def get_llm_settings() -> LlmSettings:
     return LlmSettings()
 
 
+# A single logical LLM call makes at most this many attempts that end in a
+# TIMEOUT (the gateway enforces it): the first try, then one more — on the
+# fallback model when there is one, else on the same model. Rate-limit and
+# server errors keep the full ``llm_max_retries`` budget; they return fast.
+MAX_TIMEOUT_ATTEMPTS = 2
+
+# The dev-only Claude-CLI transport serializes every call behind one process
+# lock, so a call can spend several other calls' worth of time just waiting
+# its turn (four specialists dispatched together run one after another).
+_CLI_QUEUE_SLOTS = 4
+
+
+def llm_actor_time_limit_ms(calls: int = 1, settings: LlmSettings | None = None) -> int:
+    """Dramatiq ``time_limit`` for an actor that makes *calls* gateway calls.
+
+    Derived from the gateway's own worst case instead of a hardcoded number:
+    ``MAX_TIMEOUT_ATTEMPTS × llm_timeout_s`` per call, plus 60 s for DB work.
+    The old flat 180 s was SHORTER than one timed-out attempt plus its retry
+    (2 × 120 s), so the actor was killed mid-retry — and ``TimeLimitExceeded``
+    is a BaseException the actor's own failure arm never sees.
+    """
+    s = settings or get_llm_settings()
+    seconds = calls * MAX_TIMEOUT_ATTEMPTS * int(s.llm_timeout_s) + 60
+    if s.use_claude_cli:
+        seconds += _CLI_QUEUE_SLOTS * int(s.llm_timeout_s)
+    return seconds * 1000
+
+
 def reset_llm_settings_cache() -> None:
     """Test helper — drop the cached settings so env overrides take effect."""
     get_llm_settings.cache_clear()

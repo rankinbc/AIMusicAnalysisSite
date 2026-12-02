@@ -13,12 +13,14 @@ public sealed partial class GuestLimits
     // what a fresh dispatch answers, without enqueueing anything.
     public readonly record struct SpecialistRunClaim(bool Enqueue, IResult? Error, string? InflightToken);
 
-    // 600 s outlives two full actor attempts: run_specialist declares
-    // `max_retries=1, time_limit=180_000` (components/worker/app/verdict_actor.py),
-    // so one message can hold the LLM for at most 2 x 180 s. Past that the
-    // worker has either written a verdict row (the endpoint's "already has a
-    // verdict" 409 takes over) or died, and a fresh POST may dispatch again.
-    internal static readonly TimeSpan SpecialistInflightTtl = TimeSpan.FromSeconds(600);
+    // 660 s outlives two full actor attempts: run_specialist declares
+    // `max_retries=1` and a time limit of 2 x llm_timeout_s + 60 = 300 s in
+    // production (components/worker/app/llm/settings.py
+    // llm_actor_time_limit_ms), so one message can hold the LLM for at most
+    // 2 x 300 s. Past that the worker has either written a verdict row (the
+    // endpoint's "already has a verdict" 409 takes over) or died, and a fresh
+    // POST may dispatch again.
+    internal static readonly TimeSpan SpecialistInflightTtl = TimeSpan.FromSeconds(660);
 
     internal static string SpecialistInflightKey(Guid analysisId, string slug)
         => $"specialist_inflight:{analysisId}:{slug}";
@@ -67,6 +69,46 @@ public sealed partial class GuestLimits
             return new SpecialistRunClaim(false, denied, null);
         }
         return new SpecialistRunClaim(true, null, token);
+    }
+
+    // Which of these specialists have a run in flight right now (dispatched,
+    // no verdict yet). The verdicts list reports it so a page that did NOT
+    // dispatch the runs itself — a reload, a second tab — still shows them as
+    // running instead of looking finished. Callers pass only slugs with no
+    // verdict row: a finished run keeps its key until the TTL. Best-effort:
+    // a Redis error reads as "none" (the list must never fail over this).
+    public async Task<IReadOnlyList<string>> SpecialistRunsInFlightAsync(
+        Guid analysisId, IEnumerable<string> slugs, CancellationToken ct)
+    {
+        var running = new List<string>();
+        try
+        {
+            foreach (var slug in slugs)
+                if (await distLock.IsHeldAsync(SpecialistInflightKey(analysisId, slug), ct))
+                    running.Add(slug);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "specialist in-flight markers unreadable — reporting none");
+        }
+        return running;
+    }
+
+    // Retry of a FAILED run: the failed attempt's in-flight key may still be
+    // inside its TTL, and would make the retry answer "queued" with nothing
+    // enqueued. The failure marker proves that attempt is over, so drop the
+    // key. Best-effort: on a Redis error the claim below decides.
+    public async Task ClearFinishedSpecialistRunAsync(Guid analysisId, string slug)
+    {
+        try
+        {
+            await distLock.ForceReleaseAsync(SpecialistInflightKey(analysisId, slug), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "could not clear the in-flight marker for a specialist retry");
+        }
     }
 
     // Best-effort, only for a claim whose enqueue did NOT happen. A

@@ -19,6 +19,14 @@ public interface IDistributedLock
     // owns it — never steal it back). Best-effort; the caller's PX TTL is
     // the real backstop if this never runs (process death, cancelled request).
     Task ReleaseAsync(string key, string token, CancellationToken ct = default);
+
+    // Unconditional delete, for a caller that KNOWS the holder is finished
+    // (e.g. a specialist run that already wrote its failure marker) and must
+    // not wait out the TTL before starting again.
+    Task ForceReleaseAsync(string key, CancellationToken ct = default);
+
+    // Whether anyone currently holds the key (read-only).
+    Task<bool> IsHeldAsync(string key, CancellationToken ct = default);
 }
 
 public sealed class RedisDistributedLock(IConnectionMultiplexer redis) : IDistributedLock
@@ -42,5 +50,17 @@ return 0";
         _ = ct;
         await redis.GetDatabase().ScriptEvaluateAsync(
             ReleaseLua, new RedisKey[] { key }, new RedisValue[] { token });
+    }
+
+    public async Task ForceReleaseAsync(string key, CancellationToken ct = default)
+    {
+        _ = ct;
+        await redis.GetDatabase().KeyDeleteAsync(key);
+    }
+
+    public async Task<bool> IsHeldAsync(string key, CancellationToken ct = default)
+    {
+        _ = ct;
+        return await redis.GetDatabase().KeyExistsAsync(key);
     }
 }

@@ -220,6 +220,60 @@ migration means merge == deploy == applied.
       failed deletes (future).
 - [ ] `backups/` prefix: 30-day expiry (10.2 wires the nightly pg_dump).
 
+### Structure detection switch (2026-12-02)
+
+Song-structure mapping (Phase 7's arrangement grade) runs `allin1` in a Docker
+container, started by the worker as a second background job. It is controlled
+by one worker env var:
+
+| `STRUCTURE_DETECTION_ENABLED` | What happens |
+|---|---|
+| unset / `0` (default, **prod**) | Phase 7 is written as `unavailable` in the first result. No `detect_structure_job` is enqueued and no second `analysis_jobs` row is created. The page says "Structure mapping isn't available on this server". |
+| `1` (dev laptop) | The background job runs. It ends as `scored`, or as `failed` with `arrangement_error_code` = `out_of_memory` / `timeout` / `too_long` / `error`. |
+
+Prod is off because the worker containers cannot start Docker containers, so
+before this switch every upload created a structure job that then failed
+(8 of the 14 `failed` rows in `analysis_jobs` on 2026-12-02). Do not turn it on
+in prod until the worker has a detector it can run; when it does, set
+`STRUCTURE_DETECTION_ENABLED=1` in `/opt/spectr/.env` and redeploy.
+
+Related knobs (all optional): `ALLIN1_CPUS` (default half the cores),
+`ALLIN1_MAX_SECONDS` (longer tracks settle as `too_long` without starting the
+container), `ALLIN1_CACHE_VOLUME` (model-weight cache, default
+`spectr-allin1-cache`), `ALLIN1_MEMORY_LIMIT` (below).
+
+**Measured on the dev laptop, 2026-12-02** (12 cores, Docker VM 15.6 GiB,
+`ALLIN1_MEMORY_LIMIT=8g`, `--cpus 6`, a 614 s MP3):
+
+| | |
+|---|---|
+| Container memory, sampled every ~8 s | 1.1–2.9 GiB (peak 2.92 GiB) — far below the cap |
+| CPU | 1–5.5 cores |
+| Wall time | 16 min 16 s, **did not finish** |
+| Outcome | the Docker engine itself stopped (Postgres and Redis exited 255 with it; the container reported exit 125). Not an out-of-memory kill. Full test suites were running on the host at the same time, so the cause is not isolated. |
+
+Reading: on CPU a 10-minute track needs well over 16 minutes and is not safe
+to run next to the rest of the stack; memory was not the limit this time (the
+earlier 4 GiB OOM kill of the same track was — its peak is evidently bursty).
+Until someone repeats this on an idle machine, keep the switch off, and if you
+turn it on for a test set `ALLIN1_MAX_SECONDS=300` so long tracks settle as
+`too_long` instead. If the engine dies mid-run the structure job row is left
+`processing` and Phase 7 `pending` (the worker cannot reach the DB to settle
+them); `scripts/start-spectr.ps1` recovers stale jobs after 30 minutes.
+
+`final_json.phases[7].data.arrangement_error` now only ever holds one of four
+fixed sentences. Rows written before 2026-12-02 may still hold raw exception
+text; the frontend never renders that field (copy comes from
+`arrangement_error_code`).
+
+Two things that look like bugs and are not:
+- Structure and per-phase re-run jobs are "vehicle" rows in `analysis_jobs`
+  (no tier, no `analyses` row). `GET /api/jobs` and the Reports page hide them.
+- A failed AI specialist can be re-run with
+  `POST /api/reports/{jobId}/verdicts/run/{slug}?retry=true`. Only a FAILED
+  specialist is replaced; any credit charged for the failed run is refunded
+  first, then the run is charged as normal.
+
 ### Sizing the structure-detection memory cap (G4 fix1)
 
 `ALLIN1_MEMORY_LIMIT` (optional, `.env`) caps the `allin1` structure-detection

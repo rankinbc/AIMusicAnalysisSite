@@ -34,10 +34,13 @@ export function SpecialistStageSection({
   stage,
   elapsedMs,
   sequential,
+  onRetry,
 }: {
   stage: SpecialistStage;
   elapsedMs: number | null;
   sequential: boolean;
+  /** Re-run a specialist that didn't finish. Omit to hide the button. */
+  onRetry?: ((slug: string) => void) | undefined;
 }) {
   const failed = stage.rows.filter((r) => r.state === 'failed').length;
   return (
@@ -75,6 +78,17 @@ export function SpecialistStageSection({
               <span className={s.specResult} title={r.focus}>
                 {result}
               </span>
+              {r.state === 'failed' && onRetry && (
+                <button
+                  type="button"
+                  className={s.retryBtn}
+                  onClick={() => onRetry(r.slug)}
+                  aria-label={`Retry ${r.label}`}
+                  data-testid="acm-spec-retry"
+                >
+                  Retry
+                </button>
+              )}
               <span className={cx(s.stepStat, s[r.state])} aria-hidden>
                 <RowGlyph state={r.state} />
               </span>

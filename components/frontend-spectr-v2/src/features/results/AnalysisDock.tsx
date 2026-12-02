@@ -1,12 +1,16 @@
-// The analysis page's pinned dock: two-stage status (static analysis → AI
-// specialists) plus the actions. It lives outside the scrolling body so the
-// next action is always visible. While the job runs the primary CTA is a
-// greyed-out "Open full report" (no secondary "leave" action — the site header
-// and the back button are the way out; the job keeps running server-side). The CTA turns primary once the report is
-// ready — static analysis complete AND every routed specialist settled (a
-// still-pending arrangement never blocks it) — the same moment the coach's
-// closing line links to the report. A safety valve opens if triage or a run
-// stalls.
+// The analysis page's pinned dock: staged status (static analysis → AI
+// specialists → the background arrangement, while it is still mapping) plus
+// the action. It lives outside the scrolling body so the next action is
+// always visible. While the job runs the primary CTA is a greyed-out "Open
+// full report" (no secondary "leave" action — the site header and the back
+// button are the way out; the job keeps running server-side).
+//
+// The CTA turns primary once the report is READY TO OPEN (owner ruling
+// 2026-12-02, helpers/report-ready.ts): static analysis complete AND the
+// first specialist has reported, or 75 s have passed. It no longer waits for
+// every specialist — the rows here keep showing what is still working, and
+// the report itself says which findings are still to come. The arrangement
+// never blocks it. Same moment the coach's closing line links to the report.
 
 import type { ReactNode } from 'react';
 
@@ -28,20 +32,26 @@ interface DockProps {
   steps: readonly LiveStep[];
   stage: SpecialistStage;
   sequential: boolean;
-  valveOpen: boolean;
+  /** "Open full report" is unlocked (isReportReady). */
+  reportReady: boolean;
   /** Extra live-state content (e.g. the guest's demo-report link). */
   extra?: ReactNode;
   onViewReport: () => void;
 }
 
-export function AnalysisDock({ status, steps, stage, sequential, valveOpen, extra, onViewReport }: DockProps) {
+export function AnalysisDock({ status, steps, stage, sequential, reportReady, extra, onViewReport }: DockProps) {
   const complete = status === 'complete';
   const runnable = steps.filter((p) => p.state !== 'skipped');
   const ran = steps.filter((p) => p.state !== 'skipped' && p.state !== 'waiting' && p.state !== 'running');
   const failedCount = steps.filter((p) => p.state === 'failed').length;
   const running = steps.find((p) => p.state === 'running');
   const totalSec = ran.reduce((sum, p) => sum + (p.seconds ?? 0), 0);
-  const ctaReady = complete && stage.complete;
+  // Every routed specialist settled (the row's ✓) — NOT what unlocks the CTA.
+  const allDone = complete && stage.complete;
+  const ctaReady = reportReady;
+  const failedSpecialists = stage.rows.filter((r) => r.state === 'failed').length;
+  // The arrangement, while it is still mapping in the background.
+  const bgStep = complete ? steps.find((p) => p.state === 'background') : undefined;
 
   return (
     <div className={s.dock} data-testid="acm-status-dock">
@@ -66,50 +76,58 @@ export function AnalysisDock({ status, steps, stage, sequential, valveOpen, extr
           </span>
         </div>
         <div
-          className={cx(s.stageRow, ctaReady ? s.done : s.next, !complete && s.later)}
+          className={cx(s.stageRow, allDone ? s.done : s.next, !complete && s.later)}
           data-testid="acm-ai-block"
         >
           <span className={s.stageIc} aria-hidden>
-            {ctaReady ? '✓' : complete ? <span className={s.spin} /> : <span className={s.queuedDot} />}
+            {allDone ? '✓' : complete ? <span className={s.spin} /> : <span className={s.queuedDot} />}
           </span>
           <span className={s.stageTitle}>
             {!stage.planReady
               ? 'AI specialists'
               : stage.total === 0
                 ? 'AI specialists · none needed'
-                : ctaReady
+                : allDone
                   ? 'AI specialists complete'
                   : `AI specialists ${stage.settled}/${stage.total}`}
           </span>
-          <span className={s.stageMeta}>
+          <span className={s.stageMeta} data-testid="acm-ai-meta">
             {!complete
               ? 'next, once the analysis is done'
               : !stage.planReady
-                ? 'picking who to consult…'
-                : ctaReady
-                  ? stage.rows.some((r) => r.state === 'failed')
-                    ? `${stage.rows.filter((r) => r.state === 'failed').length} didn’t finish`
+                ? ctaReady
+                  ? 'still picking who to consult — they’ll report in your full report'
+                  : 'picking who to consult…'
+                : allDone
+                  ? failedSpecialists > 0
+                    ? `${failedSpecialists} didn’t finish`
                     : ''
-                  : sequential
-                    ? 'running one at a time'
-                    : 'running in parallel'}
+                  : ctaReady
+                    ? 'still working — they’ll appear in your report as they finish'
+                    : sequential
+                      ? 'running one at a time'
+                      : 'running in parallel'}
           </span>
         </div>
+        {bgStep && (
+          <div className={cx(s.stageRow, s.next)} data-testid="acm-bg-row">
+            <span className={s.stageIc} aria-hidden>
+              <span className={s.bgDot} />
+            </span>
+            <span className={s.stageTitle}>{bgStep.short}</span>
+            <span className={s.stageMeta}>running in the background — won’t hold up your report</span>
+          </div>
+        )}
         {extra}
       </div>
       <div className={s.actions}>
-        {complete && valveOpen && !ctaReady && (
-          <button type="button" className={s.valve} onClick={onViewReport}>
-            Open report now
-          </button>
-        )}
         <button
           type="button"
           className={cx(s.btn, s.primary)}
           onClick={onViewReport}
           disabled={!ctaReady}
           data-ready={ctaReady}
-          title={ctaReady ? undefined : 'Ready once the analysis and the specialists finish'}
+          title={ctaReady ? undefined : 'Ready once the analysis is done and the first specialist reports'}
           data-testid="acm-cta"
         >
           Open full report <ArrowRight n={16} />

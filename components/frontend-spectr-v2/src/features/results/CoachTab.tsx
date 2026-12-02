@@ -18,6 +18,8 @@ interface CoachTabProps {
   runningSlugs: ReadonlySet<string>;
   ranSlugs: ReadonlySet<string>;
   onRunSpecialist: (slug: string) => Promise<void>;
+  failedSlugs?: ReadonlySet<string>;
+  onRetrySpecialist?: (slug: string) => void;
   /** Specialist Team modal visibility — lifted so the header pill can open it. */
   specialistsOpen: boolean;
   /** Where the modal lands when opened — see SpecialistTeamModal.initialView. */
@@ -51,6 +53,8 @@ export function CoachTab({
   runningSlugs,
   ranSlugs,
   onRunSpecialist,
+  failedSlugs,
+  onRetrySpecialist,
   specialistsOpen,
   specialistsView = 'roster',
   onSpecialistsOpenChange,
@@ -148,6 +152,8 @@ export function CoachTab({
           hasStems={inputs.stems}
           credits={credits}
           onRun={onRunSpecialist}
+          {...(failedSlugs ? { failedSlugs } : {})}
+          {...(onRetrySpecialist ? { onRetry: onRetrySpecialist } : {})}
           onClose={() => onSpecialistsOpenChange(false)}
           initialView={specialistsView}
         />

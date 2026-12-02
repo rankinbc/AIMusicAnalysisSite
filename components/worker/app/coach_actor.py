@@ -51,7 +51,7 @@ import dramatiq
 
 from . import obs
 from .coach_lib.cancel import cancel_check_for
-from .coach_lib.context import build_context_bundle, resolve_evidence
+from .coach_lib.context import build_context_bundle, pending_specialists, resolve_evidence
 from .coach_lib.payload import (
     CoachReplyPayload,
     answer_makes_numeric_claim_without_evidence,
@@ -62,6 +62,7 @@ from .llm import gateway
 from .llm.errors import DEGRADATION_REASON_GUEST_BUDGET, DEGRADATION_REASON_GUEST_SESSION
 from .llm.gateway import LlmBudgetExceeded, LlmError
 from .llm.job_tier import tier_for_analysis
+from .llm.settings import llm_actor_time_limit_ms
 from .verdict_lib.flatten_analysis import flatten
 from .verdict_lib.json_extraction import extract_json_object
 from .coach_lib.brief_template import build_template_brief
@@ -106,6 +107,14 @@ COACH_GENERIC_ERROR_BODY = (
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _age_seconds(created_at: Any) -> float | None:
+    if not isinstance(created_at, datetime):
+        return None
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    return (_utc_now() - created_at).total_seconds()
 
 
 # ── persistence helpers ─────────────────────────────────────────────────────
@@ -371,7 +380,8 @@ def _build_user_turn(
     actor_name="coach_reply",
     queue_name="coach",
     max_retries=1,
-    time_limit=180_000,  # 3 minutes
+    # Covers the gateway's own retry budget — see llm_actor_time_limit_ms.
+    time_limit=llm_actor_time_limit_ms(),
 )
 def coach_reply(
     conversation_id: str, user_message_id: str, assistant_message_id: str,
@@ -466,6 +476,8 @@ def coach_reply(
 
             raw_final = analysis.final_json
             degradation_notice = analysis.degradation_notice
+            routing_plan = analysis.routing_plan
+            analysis_created_at = analysis.created_at
             user_id = conversation.user_id
             analysis_id = analysis.id
             tier = tier_for_analysis(s, analysis)  # real billing lane (None → default)
@@ -545,6 +557,12 @@ def coach_reply(
             flattened_analysis=flattened,
             verdicts=verdicts_for_bundle,
             conversation_tail=tail,
+            specialists_pending=pending_specialists(
+                routing_plan,
+                verdicts_for_bundle,
+                analysis_age_seconds=_age_seconds(analysis_created_at),
+                degraded=degradation_notice is not None,
+            ),
         )
 
         # ── Phase C: build user turn (teach vs grounded) ───────────────────

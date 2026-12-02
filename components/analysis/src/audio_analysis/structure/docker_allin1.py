@@ -52,6 +52,14 @@ DEFAULT_TIMEOUT_S = 1800
 # docs/runbook.md "Sizing the structure-detection memory cap".
 DEFAULT_MEMORY_LIMIT = "4g"
 
+# Model weights (demucs via torch-hub, allin1 via HF-hub) land in the
+# container's /root/.cache. With `docker run --rm` and no mount they were
+# re-downloaded (~80 MB+) on EVERY run. A named volume keeps them; Docker
+# creates it on first use. ALLIN1_CACHE_VOLUME="" disables the mount. The batch
+# pool runs one container at a time, so there are no concurrent cache writers.
+DEFAULT_CACHE_VOLUME = "spectr-allin1-cache"
+_CACHE_VOLUME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
 
 def _env_truthy(name: str) -> bool:
     return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
@@ -65,6 +73,50 @@ def _env_int(name: str, default: int) -> int:
         return int(raw)
     except ValueError:
         return default
+
+
+def default_cpus() -> int:
+    """Half the host's CPUs (min 1). Uncapped, demucs took 300-560 % CPU and
+    starved the LLM subprocesses running next to it — every specialist and
+    coach reply that overlapped a structure run timed out (2026-12-02)."""
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
+def _resolve_cpus(name: str = "ALLIN1_CPUS") -> str:
+    """``--cpus`` value from the env: a positive number, ``""``/``"0"`` = no
+    cap, unset or malformed = :func:`default_cpus` (a typo must never reach
+    ``docker run`` — same rule as the memory cap)."""
+    raw = os.getenv(name)
+    if raw is None:
+        return str(default_cpus())
+    raw = raw.strip()
+    if raw in ("", "0"):
+        return ""
+    try:
+        value = float(raw)
+    except ValueError:
+        value = -1.0
+    if 0 < value < float("inf"):
+        return raw
+    logger.error(
+        "%s=%r is not a positive number of CPUs — falling back to the default %s",
+        name, raw, default_cpus(),
+    )
+    return str(default_cpus())
+
+
+def _resolve_cache_volume(name: str = "ALLIN1_CACHE_VOLUME") -> str:
+    raw = os.getenv(name)
+    if raw is None:
+        return DEFAULT_CACHE_VOLUME
+    raw = raw.strip()
+    if raw == "" or _CACHE_VOLUME_RE.match(raw):
+        return raw
+    logger.error(
+        "%s=%r is not a valid docker volume name — falling back to %s",
+        name, raw, DEFAULT_CACHE_VOLUME,
+    )
+    return DEFAULT_CACHE_VOLUME
 
 
 def _env_str(name: str, default: str) -> str:
@@ -241,6 +293,13 @@ class Allin1OutOfMemory(RuntimeError):
     """
 
 
+class Allin1Timeout(RuntimeError):
+    """Raised when the container outlived its timeout. A ``RuntimeError``
+    subclass (like :class:`Allin1OutOfMemory`) so existing callers that catch
+    ``RuntimeError`` are unaffected; the type lets the deferred path record
+    ``error_code="timeout"`` instead of a generic failure."""
+
+
 class DockerAllin1:
     """Run allin1 via ``docker run`` against the ``allin1:latest`` image."""
 
@@ -264,6 +323,9 @@ class DockerAllin1:
         self.memory_limit = _validate_memory_limit(
             "ALLIN1_MEMORY_LIMIT", _env_str("ALLIN1_MEMORY_LIMIT", DEFAULT_MEMORY_LIMIT)
         )
+        # CPU cap ("" = uncapped) and model-cache volume ("" = no mount).
+        self.cpus = _resolve_cpus()
+        self.cache_volume = _resolve_cache_volume()
 
     # -- availability probes ------------------------------------------------
     @staticmethod
@@ -307,8 +369,9 @@ class DockerAllin1:
         ``timeout`` (seconds) defaults to the instance's configured timeout
         (``ALLIN1_TIMEOUT`` env → :data:`DEFAULT_TIMEOUT_S`).
 
-        Raises :class:`Allin1Unavailable` if Docker/the image isn't ready, and
-        ``RuntimeError`` if the container ran but the analysis failed/timed out.
+        Raises :class:`Allin1Unavailable` if Docker/the image isn't ready,
+        :class:`Allin1OutOfMemory` / :class:`Allin1Timeout` for those two
+        failures, and a plain ``RuntimeError`` for any other container failure.
         """
         timeout = timeout if timeout is not None else self.timeout
         audio_path = Path(audio_path).resolve()
@@ -327,8 +390,12 @@ class DockerAllin1:
             # paging the host VM to death (G4 — verified crashing this
             # machine's Docker VM three times before this cap existed).
             cmd += ["--memory", self.memory_limit, "--memory-swap", self.memory_limit]
+        if self.cpus:
+            cmd += ["--cpus", self.cpus]
         if self.use_gpu:
             cmd += ["--gpus", "all"]
+        if self.cache_volume:
+            cmd += ["-v", f"{self.cache_volume}:/root/.cache"]
         cmd += [
             "-v", f"{audio_path.parent}:/input:ro",
             "--entrypoint", "python",
@@ -340,7 +407,7 @@ class DockerAllin1:
         try:
             proc = self._run(cmd, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(f"allin1 timed out after {timeout}s") from exc
+            raise Allin1Timeout(f"allin1 timed out after {timeout}s") from exc
         except (FileNotFoundError, OSError) as exc:  # docker vanished mid-call
             raise Allin1Unavailable(f"Could not invoke docker: {exc}") from exc
 

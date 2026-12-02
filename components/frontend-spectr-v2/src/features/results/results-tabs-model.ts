@@ -2,6 +2,7 @@
 // (a) the DEV-false shape is unit-testable and (b) react-refresh stays happy.
 import type { ResultsTabKey } from './results-tab-keys';
 import type { IconName } from './Icon';
+import { incompleteBadge } from './helpers/findings-completeness';
 
 export interface TabDef {
   id: ResultsTabKey;
@@ -27,6 +28,8 @@ export interface BuildTabsOpts {
   noteCount: number;
   actionableCount: number;
   planLogCount: number;
+  /** More findings may still arrive — the Findings badge reads "8+" / "…". */
+  findingsIncomplete?: boolean;
 }
 
 /** Pure tab-list assembly — exported so the DEV-false shape (Debug hidden in
@@ -82,8 +85,9 @@ export function buildResultsTabs(opts: BuildTabsOpts, isDev: boolean): TabDef[] 
       id: 'coach',
       label: 'Findings',
       icon: 'flag',
-      badge: findingCount > 0 ? findingCount : null,
+      badge: incompleteBadge(findingCount, opts.findingsIncomplete === true),
       alert: findingCount > 0,
+      ...(opts.findingsIncomplete ? { tooltip: 'Still analyzing — more findings may appear' } : {}),
       hot: true,
     },
     {

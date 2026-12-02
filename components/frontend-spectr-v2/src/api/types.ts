@@ -1106,8 +1106,12 @@ export interface Phase7Data {
    *  - `scored`      — a real arrangement score is present.
    *  Absent on older analyses. */
   arrangement_status?: 'pending' | 'unavailable' | 'failed' | 'scored';
-  /** Truncated failure reason, written alongside arrangement_status='failed'. */
+  /** A server-side reason sentence, written alongside 'failed'. NEVER render
+   *  it: older rows hold raw exception text and filesystem paths. User copy
+   *  comes from `arrangement_error_code`. */
   arrangement_error?: string;
+  /** Why structure mapping failed. Absent on rows written before 2026-12. */
+  arrangement_error_code?: 'out_of_memory' | 'timeout' | 'too_long' | 'error';
 }
 
 /** Phase 8 — Ableton project parse. Only populated when user uploaded .als. */
@@ -1428,6 +1432,10 @@ export interface VerdictsListResponse {
    *  to show the banner + offline-coach copy. The verdicts list still has
    *  rule-engine fallback rows; render them as normal cards under the banner. */
   degradation?: DegradationNoticeDto;
+  /** Routed specialists the server knows are running right now (dispatched,
+   *  no verdict yet) — so a page that did not dispatch them itself (reload,
+   *  second tab) still shows them as running. */
+  inFlight?: string[] | null;
 }
 
 export interface RunSpecialistResponse {

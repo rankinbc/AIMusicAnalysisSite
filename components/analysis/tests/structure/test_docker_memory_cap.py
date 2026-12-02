@@ -134,3 +134,80 @@ def test_a_limit_at_or_above_64_mib_passes_through_verbatim(monkeypatch, tmp_pat
     cmd = seen["cmd"]
     assert cmd[cmd.index("--memory") + 1] == valid_high_value
     assert cmd[cmd.index("--memory-swap") + 1] == valid_high_value
+
+
+# ── CPU cap + model-cache volume (PRPs/structure-detection-background-ux) ──
+
+def _cmd(monkeypatch, tmp_path):
+    d, audio, seen = _runner(monkeypatch, tmp_path)
+    try:
+        d.analyze(audio)
+    except Exception:
+        pass
+    return d, seen["cmd"]
+
+
+def test_the_container_is_cpu_capped_by_default(monkeypatch, tmp_path):
+    monkeypatch.delenv("ALLIN1_CPUS", raising=False)
+    d, cmd = _cmd(monkeypatch, tmp_path)
+    assert cmd[cmd.index("--cpus") + 1] == str(mod.default_cpus())
+    assert mod.default_cpus() >= 1
+    assert cmd.index("--cpus") < cmd.index(d.image_name)
+
+
+def test_the_cpu_cap_is_env_tunable(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALLIN1_CPUS", "2.5")
+    _, cmd = _cmd(monkeypatch, tmp_path)
+    assert cmd[cmd.index("--cpus") + 1] == "2.5"
+
+
+@pytest.mark.parametrize("off", ["", "0"])
+def test_the_cpu_cap_can_be_switched_off(monkeypatch, tmp_path, off):
+    monkeypatch.setenv("ALLIN1_CPUS", off)
+    _, cmd = _cmd(monkeypatch, tmp_path)
+    assert "--cpus" not in cmd
+
+
+@pytest.mark.parametrize("bad", ["lots", "-2", "nan", "inf"])
+def test_a_malformed_cpu_value_falls_back_to_the_default(monkeypatch, tmp_path, caplog, bad):
+    monkeypatch.setenv("ALLIN1_CPUS", bad)
+    with caplog.at_level(logging.ERROR, logger=mod.logger.name):
+        _, cmd = _cmd(monkeypatch, tmp_path)
+    assert cmd[cmd.index("--cpus") + 1] == str(mod.default_cpus())
+    assert any("ALLIN1_CPUS" in r.message for r in caplog.records)
+
+
+def test_model_weights_are_cached_in_a_named_volume(monkeypatch, tmp_path):
+    monkeypatch.delenv("ALLIN1_CACHE_VOLUME", raising=False)
+    d, cmd = _cmd(monkeypatch, tmp_path)
+    mount = f"{mod.DEFAULT_CACHE_VOLUME}:/root/.cache"
+    assert mount in cmd
+    assert cmd[cmd.index(mount) - 1] == "-v"
+    assert cmd.index(mount) < cmd.index("--entrypoint")
+
+
+def test_the_cache_volume_is_env_tunable_and_can_be_disabled(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALLIN1_CACHE_VOLUME", "my-cache")
+    _, cmd = _cmd(monkeypatch, tmp_path)
+    assert "my-cache:/root/.cache" in cmd
+    monkeypatch.setenv("ALLIN1_CACHE_VOLUME", "")
+    _, cmd = _cmd(monkeypatch, tmp_path)
+    assert not any(str(c).endswith(":/root/.cache") for c in cmd)
+
+
+def test_a_bad_cache_volume_name_never_reaches_docker(monkeypatch, tmp_path):
+    monkeypatch.setenv("ALLIN1_CACHE_VOLUME", "C:/some path;rm")
+    _, cmd = _cmd(monkeypatch, tmp_path)
+    assert f"{mod.DEFAULT_CACHE_VOLUME}:/root/.cache" in cmd
+
+
+def test_a_timeout_raises_the_typed_error(monkeypatch, tmp_path):
+    d, audio, _ = _runner(monkeypatch, tmp_path)
+
+    def slow(cmd, *, timeout):
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    monkeypatch.setattr(d, "_run", staticmethod(slow))
+    with pytest.raises(mod.Allin1Timeout):
+        d.analyze(audio)
+    assert issubclass(mod.Allin1Timeout, RuntimeError)

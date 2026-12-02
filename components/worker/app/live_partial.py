@@ -124,18 +124,36 @@ def merge_running(partial: Any, phase: int, name: str, started_at: datetime) -> 
     return cur
 
 
+def settle_pending_arrangement(result: Any) -> Any:
+    """A Phase-7 PhaseResult-shaped dict with a ``pending`` arrangement shown
+    as ``unavailable`` (copy — the pipeline's own result is not touched)."""
+    if not isinstance(result, dict):
+        return result
+    data = result.get("data")
+    if not isinstance(data, dict) or data.get("arrangement_status") != "pending":
+        return result
+    return {**result, "data": {**data, "arrangement_status": "unavailable"}}
+
+
 def make_phase_recorder(
     session_factory: Callable[[], Any],
     job_model: type,
     job_id: Any,
     log: logging.Logger,
+    structure_will_run: bool = True,
 ) -> Callable[..., None]:
     """Build the pipeline's ``phase_done_cb`` for one job.
 
     Each call is its own short transaction (same pattern as the actor's
-    ``_report_progress``) and never raises."""
+    ``_report_progress``) and never raises.
+
+    ``structure_will_run=False`` (structure detection switched off): Phase 7's
+    live slice is shown as ``unavailable`` straight away, so the live page
+    never says "mapping in the background" about a job that will not run."""
 
     def phase_done_cb(phase: int, name: str, data: Any, seconds: float | None) -> None:
+        if not structure_will_run and phase == 7 and seconds is not None:
+            data = settle_pending_arrangement(data)
         try:
             with session_factory() as s:
                 job = s.get(job_model, job_id)

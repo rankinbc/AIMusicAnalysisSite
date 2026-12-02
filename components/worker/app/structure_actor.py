@@ -13,7 +13,16 @@ The detection + merge + rollup re-derivation all live in
 calls it, and writes the result back. Mirrors the 3-phase transaction pattern of
 ``rerun_phase`` (mark processing → run outside a tx → persist + complete). An
 unavailable detector is NOT a failure: the helper resolves the deferred state to
-"not assessed" and the job still completes.
+"not assessed" and the job still completes. A detector that ran and could not
+finish (out of memory, timeout, too long) is resolved by the helper too — the
+job completes and Phase 7 carries ``failed`` + a typed ``arrangement_error_code``.
+
+Nothing user-visible ever carries exception text: ``arrangement_error`` holds a
+fixed sentence; the raw exception goes to the run log and
+``analysis_jobs.error_message`` only.
+
+Only enqueued when ``STRUCTURE_DETECTION_ENABLED`` is on (default off — see
+``tasks_dramatiq.structure_detection_enabled``).
 """
 from __future__ import annotations
 
@@ -115,22 +124,54 @@ def detect_structure_job(structure_job_id: str, analysis_id: str) -> None:
         job.phase_pct = 0.0
 
         prior_final = analysis.final_json
-        file_abs = (
-            str((Path(LOCAL_ROOT) / version.file_path).resolve())
-            if version and version.file_path
-            else None
-        )
+        file_rel = version.file_path if version and version.file_path else None
 
-    if file_abs is None:
-        logger.warning("detect_structure_job: no source audio for analysis=%s", analysis_id)
+    def _fail_terminal(message: str) -> None:
+        """Not retryable (the audio is not there): fail the vehicle job AND
+        settle the report's arrangement, then return without raising."""
         with SessionFactory.begin() as s:
             j = s.get(AnalysisJob, sjid)
             if j is not None:
                 j.status = JOB_STATUS_FAILED
-                j.error_message = "Source audio missing for structure detection."
+                j.error_message = message[:2000]
                 j.failed_at = _utc_now()
                 j.current_phase = "failed"
+        mark_arrangement_failed(aid)
+
+    if file_rel is None:
+        logger.warning("detect_structure_job: no source audio for analysis=%s", analysis_id)
+        _fail_terminal("Source audio missing for structure detection.")
         return
+
+    # Same resolution as analyze_audio_job: local-first, else fetch from object
+    # storage (prod audio lives in R2 — a bare LOCAL_ROOT join failed every
+    # production run with ENOENT).
+    fetched: list[Path] = []
+    try:
+        file_abs, f = object_store.resolve_local(file_rel, LOCAL_ROOT)
+        if f is not None:
+            fetched.append(f)
+        if not Path(file_abs).exists():
+            raise FileNotFoundError(file_abs)
+    except Exception as exc:
+        object_store.cleanup_all(fetched)
+        if object_store.is_missing_object(exc):
+            logger.warning(
+                "detect_structure_job: source audio gone for analysis=%s (%s)",
+                analysis_id, exc,
+            )
+            _fail_terminal("Source audio missing for structure detection.")
+            return
+        logger.exception("detect_structure_job: could not fetch audio job=%s", structure_job_id)
+        with SessionFactory.begin() as s:
+            j = s.get(AnalysisJob, sjid)
+            if j is not None:
+                j.status = JOB_STATUS_FAILED
+                j.error_message = str(exc)[:2000]
+                j.failed_at = _utc_now()
+                j.current_phase = "failed"
+        mark_arrangement_failed(aid)
+        raise
 
     def _report_progress(_p: int, name: str, pct: float) -> None:
         frac = max(0.0, min(1.0, pct))
@@ -158,8 +199,10 @@ def detect_structure_job(structure_job_id: str, analysis_id: str) -> None:
                 j.error_message = str(exc)[:2000]
                 j.failed_at = _utc_now()
                 j.current_phase = "failed"
-        mark_arrangement_failed(aid, str(exc))
+        mark_arrangement_failed(aid)
         raise
+    finally:
+        object_store.cleanup_all(fetched)
 
     # ── Phase C — write merged result back + flip the structure job complete ─
     report_job_id: uuid.UUID | None = None
@@ -192,14 +235,30 @@ def detect_structure_job(structure_job_id: str, analysis_id: str) -> None:
     )
 
 
-def mark_arrangement_failed(aid: uuid.UUID, error: str) -> None:
+# Fixed, user-safe sentences per code — mirrors
+# audio_analysis.pipeline.STRUCTURE_FAILURE_REASONS (kept local so this module
+# has no hard import on the analysis package).
+_SAFE_REASONS = {
+    "error": "structure detection did not finish",
+    "timeout": "structure detection timed out",
+}
+
+
+def mark_arrangement_failed(aid: uuid.UUID, error_code: str = "error") -> None:
     """E5.1 — best-effort: mark the report's Phase 7 as failed so the
     frontend's arrangement poll terminates on an honest state instead of
     "analyzing…" forever. Only flips a still-'pending' status (idempotent,
     never clobbers a completed rerun); a successful dramatiq retry's Phase C
     overwrites final_json wholesale anyway. Never raises — it runs inside a
     failure arm and from the run-log give-up hook, and must not mask either.
+
+    Takes a CODE, not a message: ``arrangement_error`` is stored in the report
+    the browser receives, so it only ever holds a fixed sentence — never
+    exception text or a filesystem path (prod once showed users
+    "[Errno 2] No such file or directory: '/data/audio/…'").
     """
+    if error_code not in _SAFE_REASONS:
+        error_code = "error"
     try:
         with SessionFactory.begin() as s:
             row = s.get(Analysis, aid)
@@ -214,7 +273,8 @@ def mark_arrangement_failed(aid: uuid.UUID, error: str) -> None:
                             and data.get("arrangement_status") == "pending"
                         ):
                             data["arrangement_status"] = "failed"
-                            data["arrangement_error"] = error[:500]
+                            data["arrangement_error"] = _SAFE_REASONS[error_code]
+                            data["arrangement_error_code"] = error_code
                             row.final_json = fj  # REASSIGN — JSONB dirty-flag rule
                         break
     except Exception:

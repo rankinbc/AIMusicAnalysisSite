@@ -285,30 +285,33 @@ function summarize(fj: FinalJson, p: PhaseResult): PhaseRow {
       // E5.1: the background structure job has its own lifecycle — an eternal
       // "analyzing…" is a lie once the worker marked it failed.
       if (d.arrangement_status === 'pending') {
-        row.detail = 'Detecting structure in the background…';
+        // It never holds up the report (the CTA does not wait for it), so say
+        // so — a bare "detecting…" next to a spinner read as "stuck".
+        row.detail = 'Mapping song structure — can take a few minutes';
         row.pending = true;
         row.note =
-          'Structure detection runs in the background — the score fills in when it lands.';
+          'Runs in the background and doesn’t hold up your report — open it any time.';
         break;
       }
       if (d.arrangement_status === 'failed') {
-        row.detail = 'Couldn’t detect structure';
+        // Copy comes from the typed code ONLY. `arrangement_error` is never
+        // rendered: older rows hold raw exception text and server paths.
+        const copy = arrangementFailureCopy(d.arrangement_error_code);
+        row.detail = copy.detail;
         row.unavailable = true;
-        row.note = d.arrangement_error
-          ? `The background structure job failed (${d.arrangement_error}). The rest of the report is unaffected — re-analyze to try again.`
-          : 'The background structure job failed. The rest of the report is unaffected — re-analyze to try again.';
+        row.note = copy.note;
+        row.kv = [];
         break;
       }
       // G6 (item 5) — 'unavailable' is a real, expected terminal state (most
-      // production tracks land here), never a missing-data default. Match
-      // the "not assessed" idiom used elsewhere (TrackInfoTab) — no letter
-      // grade or N/A pill for this phase.
-      // Owner fix (live page): say what happened — structure detection ran
-      // and came back empty — instead of a bare "not assessed".
+      // production tracks land here), never a missing-data default: the
+      // structure mapper is not installed / switched off on this server.
+      // The copy must not blame the track ("couldn't detect a structure").
       if (d.arrangement_status === 'unavailable') {
-        row.detail = 'Couldn’t detect structure';
+        row.detail = 'Structure mapping not available';
         row.unavailable = true;
-        row.note = 'Structure detection couldn’t map this track’s sections, so the arrangement isn’t graded.';
+        row.note =
+          'Structure mapping isn’t available on this server, so the arrangement isn’t graded. Everything else in the report is complete.';
         row.kv = [];
         break;
       }
@@ -444,4 +447,34 @@ export function coachMessage(fj: FinalJson): string {
   if (first) return first;
   if (intro) return intro;
   return "I've taken a first pass over your mix. Open the full report and I'll run a deeper analysis and build a plan you can take into your DAW.";
+}
+
+/** Step-card copy for a structure-mapping failure, by typed code. Unknown /
+ *  absent codes (rows written before 2026-12) get the generic wording. */
+export function arrangementFailureCopy(code: Phase7Data['arrangement_error_code']): {
+  detail: string;
+  note: string;
+} {
+  switch (code) {
+    case 'too_long':
+      return {
+        detail: 'Track too long for structure mapping here',
+        note: 'Structure mapping is skipped for very long tracks on this server. Everything else in the report is complete.',
+      };
+    case 'out_of_memory':
+      return {
+        detail: 'Structure mapping ran out of memory',
+        note: 'Long tracks can exceed the structure mapper’s memory budget. Everything else in the report is complete.',
+      };
+    case 'timeout':
+      return {
+        detail: 'Structure mapping took too long',
+        note: 'Structure mapping didn’t finish in time, so the arrangement isn’t graded. Everything else in the report is complete.',
+      };
+    default:
+      return {
+        detail: 'Couldn’t map structure',
+        note: 'Structure mapping didn’t finish, so the arrangement isn’t graded. Everything else in the report is complete.',
+      };
+  }
 }

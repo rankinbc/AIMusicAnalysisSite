@@ -51,6 +51,9 @@ import { ResultsTabs, type ResultsTabKey } from './ResultsTabs';
 import { FixBoard, type FixBoardMode } from './FixBoard';
 import { useFixRackGeneration } from './useFixRackGeneration';
 import { useSpecialistRuns } from './useSpecialistRuns';
+import { FindingsStatusNotice } from './FindingsStatusNotice';
+import { useFindingsCompleteness } from './useFindingsCompleteness';
+import { pendingRowText } from './helpers/findings-completeness';
 import { faultCount } from './problems-helpers';
 import { appendPlanLog, readPlanLog } from './plan-log';
 import type { VerdictDto } from '../../api/types';
@@ -167,6 +170,18 @@ export function ReportView({
   }, []);
   const verdicts = useMemo(() => verdictsData?.verdicts ?? [], [verdictsData]);
   const triageTimedOut = useTriageTimedOut(jobId, verdictsData); // P9
+  // Are all the findings in yet? — one answer for the notice above the tabs,
+  // the Findings list's "still working" row and the tab badge.
+  const completeness = useFindingsCompleteness({
+    data: verdictsData,
+    running: specialistRuns.running,
+    hasStems: inputs.stems,
+    triageTimedOut,
+  });
+  const retrySpecialist = useCallback(
+    (slug: string) => void specialistRuns.retrySpecialist(slug),
+    [specialistRuns],
+  );
 
   const moves = useMemo(
     () => buildMoves({ verdicts, topFixes: fj.top_fixes, coachedFixes: fj.coached_fixes }),
@@ -487,6 +502,8 @@ export function ReportView({
                 runningSlugs={specialistRuns.running}
                 ranSlugs={specialistRuns.ranSlugs}
                 onRunSpecialist={specialistRuns.runSpecialist}
+                failedSlugs={completeness.failedSlugs}
+                onRetrySpecialist={retrySpecialist}
                 specialistsOpen={specialistsOpen}
                 specialistsView={specialistsView}
                 onSpecialistsOpenChange={onSpecialistsOpenChange}
@@ -522,10 +539,15 @@ export function ReportView({
               <LlmDegradationNotice notice={TRIAGE_TIMEOUT_NOTICE} />
             )}
 
+            {/* Owner rule: a report opened while specialists are still running
+                must say so — on every tab, until the last one is in. */}
+            <FindingsStatusNotice jobId={jobId} completeness={completeness} onRetry={retrySpecialist} />
+
             <ResultsTabs
               current={tab}
               onChange={onTabChange}
               findingCount={faultCount(verdicts)}
+              findingsIncomplete={completeness.incomplete}
               hasProject={hasProject}
               projectTrackCount={alsProject?.trackCount ?? 0}
               hasReference={hasReference}
@@ -540,6 +562,7 @@ export function ReportView({
               <div className="tabbody fade-up">
                 <FixBoard
                   mode="findings"
+                  pendingText={pendingRowText(completeness) || undefined}
                   verdicts={verdicts}
                   moves={moves}
                   committedIds={committedIds}
@@ -762,6 +785,7 @@ export function ReportView({
           runningSlugs={specialistRuns.running}
           verdicts={verdictsData?.verdicts}
           hasStems={inputs.stems}
+          onRetrySpecialist={retrySpecialist}
           onViewReport={dismissModal}
         />
       )}

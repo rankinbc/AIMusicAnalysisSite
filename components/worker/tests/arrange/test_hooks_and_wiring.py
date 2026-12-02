@@ -101,8 +101,23 @@ def test_versioned_analysis_enqueues_the_prep(monkeypatch, tmp_path):
                                  file_path="audio/upload/v/source.wav"),
         Song: Song(id=sid, user_id=uid, name="Track"),
     }
+    monkeypatch.setenv("STRUCTURE_DETECTION_ENABLED", "1")
     prepped, structured = _run_job(monkeypatch, tmp_path, registry)
     assert prepped == [vid] and len(structured) == 1
+
+
+def test_structure_switch_off_still_enqueues_the_prep(monkeypatch, tmp_path):
+    # The switch gates allin1 only — Arrange's song map is separate and works.
+    monkeypatch.delenv("STRUCTURE_DETECTION_ENABLED", raising=False)
+    vid, sid, uid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    registry = {
+        AnalysisJob: AnalysisJob(id=uuid.uuid4(), user_id=uid, version_id=vid, status="pending"),
+        SongVersion: SongVersion(id=vid, song_id=sid, version_number=1,
+                                 file_path="audio/upload/v/source.wav"),
+        Song: Song(id=sid, user_id=uid, name="Track"),
+    }
+    prepped, structured = _run_job(monkeypatch, tmp_path, registry)
+    assert prepped == [vid] and structured == []
 
 
 def test_anon_analysis_skips_the_prep(monkeypatch, tmp_path):

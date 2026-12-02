@@ -48,7 +48,7 @@ from .errors import (
 )
 from .fake import fake_response_text
 from .pricing import PRICE_TABLE_VERSION, compute_cost_usd
-from .settings import get_llm_settings
+from .settings import MAX_TIMEOUT_ATTEMPTS, get_llm_settings
 
 # Re-exported for backward compatibility with code that imports from
 # ``app.llm.gateway``: actors and tests already use these names from here.
@@ -409,6 +409,7 @@ async def complete(
     t0 = time.monotonic()
     last_exc: Exception | None = None
     last_model = primary
+    timeouts = 0
     sys_param = system_param(system, cached_context, cache_system)
 
     async with _acquire(g_sem, c_sem, purpose):
@@ -425,6 +426,22 @@ async def complete(
                         )
                     except _RETRYABLE as e:
                         last_exc = e
+                        if isinstance(e, LlmTimeoutError):
+                            # A timeout already cost a full timeout_s. Bound
+                            # the whole call to MAX_TIMEOUT_ATTEMPTS of them so
+                            # it fits the actors' time limit (see
+                            # settings.llm_actor_time_limit_ms): go straight to
+                            # the fallback model if there is one, else one
+                            # more try here; a second timeout ends the call.
+                            timeouts += 1
+                            if timeouts >= MAX_TIMEOUT_ATTEMPTS:
+                                give_up = True
+                                break
+                            if attempt_model != models_to_try[-1]:
+                                break  # → fallback model
+                            if retry < settings.llm_max_retries:
+                                continue
+                            break
                         if retry < settings.llm_max_retries:
                             await asyncio.sleep(_RETRY_BASE_S * (2 ** retry))
                             continue

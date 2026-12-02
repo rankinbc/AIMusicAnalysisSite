@@ -8,7 +8,14 @@
 //   specialists, who report back in their own voice), the pipeline steps on
 //   the right (waiting → running → ✓ with values + duration), then the AI
 //   specialists stage and the live findings list → PINNED dock (status + the
-//   primary CTA, greyed until the report is ready).
+//   primary CTA, greyed until the report is ready to open).
+//
+// "Ready to open" (owner ruling 2026-12-02, supersedes "every routed
+// specialist settled"): static analysis complete AND the first specialist
+// reported, or 75 s — helpers/report-ready.ts. Specialists still running
+// keep running after the user opens the report, the dock and the coach say
+// so here, and the report shows a "still analyzing" notice until the last
+// one is in. A failed specialist gets a Retry button.
 // The chat log is append-only and kept per job (useLiveNarration), so the
 // remount at the hand-off continues the same conversation.
 //
@@ -48,6 +55,7 @@ import { SpecialistStageSection } from './AnalysisCompleteStage';
 import { narrate, type ChatMessage } from './helpers/coachNarration';
 import { waitContext } from './helpers/coachWaitLines';
 import { deriveSpecialistStage } from './helpers/specialist-stage';
+import { isReportReady } from './helpers/report-ready';
 import { deriveInputs, inputsSummary } from './helpers/analysisModalData';
 import {
   buildLiveSteps,
@@ -84,13 +92,10 @@ interface Props {
   sequential?: boolean | undefined;
   /** Extra dock content while the job runs (e.g. a guest's demo link). */
   dockExtra?: ReactNode;
+  /** Re-run a specialist that didn't finish (useSpecialistRuns.retrySpecialist). */
+  onRetrySpecialist?: ((slug: string) => void) | undefined;
   onViewReport: () => void;
 }
-
-/** No routing plan after this long → offer "Open report now". */
-export const PLAN_WAIT_MS = 120_000;
-/** Specialists not all settled this long after the plan landed → same. */
-export const SETTLE_WAIT_MS = 240_000;
 
 function fmtDur(sec?: number): string {
   if (!sec || !Number.isFinite(sec)) return '—';
@@ -146,10 +151,41 @@ export function AnalysisCompleteModal(props: Props) {
     });
   }, [settledKey]);
 
+  // Clock: running-step timers + the early-open rule (report-ready.ts).
+  const [completeSeenAt, setCompleteSeenAt] = useState<number | null>(() => (complete ? Date.now() : null));
+  const [planSeenAt, setPlanSeenAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (complete && completeSeenAt === null) setCompleteSeenAt(Date.now());
+  }, [complete, completeSeenAt]);
+  useEffect(() => {
+    if (stage.planReady && planSeenAt === null) setPlanSeenAt(Date.now());
+  }, [stage.planReady, planSeenAt]);
+  useEffect(() => {
+    if (complete && stage.complete) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [complete, stage.complete]);
+  const elapsedMs = planSeenAt === null || stage.complete ? null : Math.max(0, now - planSeenAt);
+  const reportReady = isReportReady({
+    complete,
+    stage,
+    sinceCompleteMs: completeSeenAt === null ? 0 : Math.max(0, now - completeSeenAt),
+  });
+
   // The chat: what the current state has earned (stable by content) → the
   // append-only per-job log, plus "still working" lines in quiet stretches.
   const availableKey = JSON.stringify(
-    narrate({ status, fj: source, p1, verdicts: props.verdicts, routingPlan: props.routingPlan, stage, settleOrder }),
+    narrate({
+      status,
+      fj: source,
+      p1,
+      verdicts: props.verdicts,
+      routingPlan: props.routingPlan,
+      stage,
+      settleOrder,
+      reportReady,
+    }),
   );
   const available = useMemo(() => JSON.parse(availableKey) as ChatMessage[], [availableKey]);
   const running = runningPhase(job);
@@ -166,28 +202,6 @@ export function AnalysisCompleteModal(props: Props) {
     waitStartedAtMs: Number.isFinite(waitStartedAtMs) ? waitStartedAtMs : undefined,
   });
   const busy = !complete || !stage.planReady || (stage.total > 0 && !stage.complete);
-
-  // Clock: running-step timers + the specialist stage's safety valve.
-  const [mountedAt] = useState(() => Date.now());
-  const [planSeenAt, setPlanSeenAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const [valveOpen, setValveOpen] = useState(false);
-  useEffect(() => {
-    if (stage.planReady && planSeenAt === null) setPlanSeenAt(Date.now());
-  }, [stage.planReady, planSeenAt]);
-  useEffect(() => {
-    if (complete && stage.complete) return undefined;
-    const t = setInterval(() => {
-      const at = Date.now();
-      setNow(at);
-      if (!complete) return;
-      if (planSeenAt === null ? at - mountedAt >= PLAN_WAIT_MS : at - planSeenAt >= SETTLE_WAIT_MS) {
-        setValveOpen(true);
-      }
-    }, 1000);
-    return () => clearInterval(t);
-  }, [complete, stage.complete, planSeenAt, mountedAt]);
-  const elapsedMs = planSeenAt === null || stage.complete ? null : Math.max(0, now - planSeenAt);
 
   const page = (
     <div className={s.root} role="region" aria-label="Analysis">
@@ -259,7 +273,12 @@ export function AnalysisCompleteModal(props: Props) {
               </div>
               <AnalysisStepList steps={steps} nowMs={now} />
               {stage.planReady && stage.total > 0 && (
-                <SpecialistStageSection stage={stage} elapsedMs={elapsedMs} sequential={sequential} />
+                <SpecialistStageSection
+                  stage={stage}
+                  elapsedMs={elapsedMs}
+                  sequential={sequential}
+                  onRetry={props.onRetrySpecialist}
+                />
               )}
               <LiveFindingsList verdicts={props.verdicts} />
             </div>
@@ -270,7 +289,7 @@ export function AnalysisCompleteModal(props: Props) {
             steps={steps}
             stage={stage}
             sequential={sequential}
-            valveOpen={valveOpen}
+            reportReady={reportReady}
             extra={complete ? undefined : props.dockExtra}
             onViewReport={props.onViewReport}
           />

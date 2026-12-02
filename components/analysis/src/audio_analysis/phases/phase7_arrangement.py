@@ -43,11 +43,25 @@ def advise(
     result["violations"] = [i["message"] for i in result.get("issues", [])]
     result["section_count"] = score.section_count
     # Explicit state for the UI: "pending" (background detection running),
-    # "unavailable" (detector not set up), or "scored" (real arrangement score).
+    # "unavailable" (detector not set up / switched off), "failed" (the detector
+    # ran, or was meant to, and could not finish — carries a typed code), or
+    # "scored" (real arrangement score).
+    # `error_code` only ever comes from the deferred path
+    # (pipeline.detect_structure_and_rescore); run_pipeline never produces one,
+    # so the unavailable/scored shapes stay byte-identical (golden snapshots).
     if structure_result.get("deferred"):
         result["arrangement_status"] = "pending"
     elif structure_result.get("available") is False:
-        result["arrangement_status"] = "unavailable"
+        error_code = structure_result.get("error_code")
+        if error_code:
+            result["arrangement_status"] = "failed"
+            result["arrangement_error_code"] = str(error_code)
+            # A fixed, user-safe sentence — never exception text or a path.
+            result["arrangement_error"] = str(
+                structure_result.get("reason") or "structure detection did not finish"
+            )[:500]
+        else:
+            result["arrangement_status"] = "unavailable"
     else:
         result["arrangement_status"] = "scored"
     logger.debug(

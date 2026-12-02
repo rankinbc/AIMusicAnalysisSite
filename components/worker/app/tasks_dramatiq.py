@@ -100,11 +100,43 @@ def storage_boot_summary(local_root: str, results_dir: str) -> tuple[str, str | 
     return fragment, warning
 
 try:
-    from audio_analysis import ANALYSIS_SCHEMA_VERSION, run_pipeline
+    from audio_analysis import (
+        ANALYSIS_SCHEMA_VERSION,
+        mark_structure_unavailable,
+        run_pipeline,
+    )
 except ImportError:
     logger.warning("audio_analysis not installed — actor will raise on dispatch")
     run_pipeline = None  # type: ignore[assignment]
+    mark_structure_unavailable = None  # type: ignore[assignment]
     ANALYSIS_SCHEMA_VERSION = None  # type: ignore[assignment]
+
+
+def _arrangement_pending(result: object) -> bool:
+    """True when the pipeline result carries a deferred (pending) Phase 7."""
+    if not isinstance(result, dict):
+        return False
+    for ph in result.get("phases") or []:
+        if isinstance(ph, dict) and ph.get("phase") == 7:
+            data = ph.get("data")
+            return isinstance(data, dict) and data.get("arrangement_status") == "pending"
+    return False
+
+
+def structure_detection_enabled() -> bool:
+    """``STRUCTURE_DETECTION_ENABLED`` — whether the background allin1
+    structure job runs after an analysis. **Default off.**
+
+    Off is the honest default: production cannot launch the detector at all
+    (no Docker in the worker image), and on a CPU dev box it takes minutes per
+    track. When off, the analysis settles its arrangement as "unavailable" in
+    the same write as the report — no background job, no spinner, no failed
+    job row. Read per call so a test (or a restart with a new .env) decides.
+    See PRPs/archive/*structure-detection-background-ux.md.
+    """
+    return os.getenv("STRUCTURE_DETECTION_ENABLED", "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
 
 # Result-image renderer (spectrogram + waveform). Module-level seam so tests can
 # patch it. Optional: a missing import just means no images are produced.
@@ -265,10 +297,21 @@ def analyze_audio_job(job_id: str) -> None:
         except Exception:  # progress is best-effort — never fail the job over it
             logger.warning("progress update failed (phase=%s)", phase, exc_info=True)
 
+    # Decided once, used three times (live slice / settle in Phase B / enqueue in Phase D) so the
+    # two can never disagree. Anon (device-owned) jobs never get the follow-up
+    # (story 4.5: its progress-vehicle job is user-owned by shape).
+    will_detect_structure = (
+        structure_detection_enabled()
+        and version_id is not None
+        and user_id is not None
+    )
     # Live page: each phase's result slice + duration (and phase 1's early
     # LUFS / peak / tempo / key) merged into analysis_jobs.partial_json as it
     # lands. Same best-effort short-tx pattern as _report_progress.
-    _record_phase = make_phase_recorder(SessionFactory.begin, AnalysisJob, jid, logger)
+    _record_phase = make_phase_recorder(
+        SessionFactory.begin, AnalysisJob, jid, logger,
+        structure_will_run=will_detect_structure,
+    )
 
     # Story 3.1/3.2: presigned uploads land in object storage, not the local
     # root. resolve_local is local-first (legacy disk deployments untouched)
@@ -412,6 +455,22 @@ def analyze_audio_job(job_id: str) -> None:
             progress_cb=_report_progress,
             phase_done_cb=_record_phase,
         )
+        # No background structure job is coming (switched off, or an anon /
+        # version-less job — see Phase D): settle the deferred arrangement as
+        # "unavailable" NOW, so the report never carries a `pending` Phase 7
+        # that nothing will resolve (the page would poll it for ~44 min).
+        if (
+            not will_detect_structure
+            and mark_structure_unavailable is not None
+            and _arrangement_pending(pipeline_result)
+        ):
+            try:
+                pipeline_result = mark_structure_unavailable(pipeline_result)
+            except Exception:  # never fail a finished analysis over this
+                logger.warning(
+                    "could not settle arrangement as unavailable job=%s",
+                    job_id, exc_info=True,
+                )
         # The pipeline returns a TypedDict that may contain nested TypedDicts —
         # coerce to plain JSON-safe dict so SA's JSONB serializer doesn't
         # re-wrap a string in quotes.
@@ -580,11 +639,21 @@ def analyze_audio_job(job_id: str) -> None:
     # Story 4.5: anon (device-owned) jobs skip the structure follow-up — the
     # progress-vehicle AnalysisJob it creates is user-owned by shape, and the
     # anon funnel's report doesn't surface Phase 7 (6.3 revisits if needed).
+    # Gated by STRUCTURE_DETECTION_ENABLED (default off): when it is off, Phase B
+    # already settled the arrangement as "unavailable" and nothing is enqueued.
     if version_id is not None and user_id is not None:
-        try:
-            _enqueue_structure_detection(user_id, version_id, analysis_id)
-        except Exception:  # pragma: no cover — never fail a done analysis over this
-            logger.warning("could not enqueue structure detection for job=%s", job_id, exc_info=True)
+        if will_detect_structure:
+            try:
+                _enqueue_structure_detection(user_id, version_id, analysis_id)
+            except Exception:  # never fail a done analysis over this
+                logger.warning("could not enqueue structure detection for job=%s", job_id, exc_info=True)
+                # Nothing will resolve the pending arrangement now — settle it.
+                try:
+                    from .structure_actor import mark_arrangement_failed
+
+                    mark_arrangement_failed(analysis_id)
+                except Exception:  # pragma: no cover
+                    logger.warning("could not settle arrangement for job=%s", job_id, exc_info=True)
         # SPECTR Arrange — one song map per version for the Structure card and
         # the Arrange page, on its own `arrange` queue. Same guard as above
         # (versioned, user-owned); best-effort, never fails the analysis.

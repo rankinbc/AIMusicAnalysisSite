@@ -64,7 +64,9 @@ function tagText(step: LiveStep, nowMs: number): string {
 function StepCard({ step, nowMs }: { step: LiveStep; nowMs: number }) {
   const { state, row } = step;
   const muted = state === 'skipped';
-  const spinning = state === 'running' || state === 'background';
+  // A background step (the arrangement) gets a calm pulsing dot, not the
+  // spinner: a spinner on a step that can take minutes read as "stuck".
+  const spinning = state === 'running';
   const values = row && (state === 'done' || state === 'running' || state === 'background') ? stepValues(row) : [];
   const text =
     state === 'waiting'
@@ -83,7 +85,15 @@ function StepCard({ step, nowMs }: { step: LiveStep; nowMs: number }) {
     >
       <div className={s.stepHd}>
         <span className={cx(s.stepStat, s[`st_${state}`])} aria-hidden>
-          {spinning ? <span className={s.spin} /> : state === 'waiting' ? <span className={s.queuedDot} /> : GLYPH[state]}
+          {spinning ? (
+            <span className={s.spin} />
+          ) : state === 'background' ? (
+            <span className={s.bgDot} data-testid="acm-bg-dot" />
+          ) : state === 'waiting' ? (
+            <span className={s.queuedDot} />
+          ) : (
+            GLYPH[state]
+          )}
         </span>
         <span className={s.stepName}>{step.short}</span>
         {muted && <span className={s.stepSum}>{row?.detail}</span>}
@@ -104,6 +114,13 @@ function StepCard({ step, nowMs }: { step: LiveStep; nowMs: number }) {
                 </span>
               ))
             : <span className={s.stepText}>{text}</span>}
+        </div>
+      )}
+      {/* Say it on the card, not in a tooltip: what is in the background, and
+          why an unavailable step has no result. */}
+      {(state === 'background' || state === 'unavailable') && row?.note && (
+        <div className={s.stepNote} data-testid="acm-step-note">
+          {row.note}
         </div>
       )}
     </li>

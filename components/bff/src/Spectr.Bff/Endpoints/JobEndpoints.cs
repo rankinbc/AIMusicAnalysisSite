@@ -176,7 +176,7 @@ public static class JobEndpoints
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var query =
-            from j in db.AnalysisJobs.AsNoTracking()
+            from j in db.AnalysisJobs.AsNoTracking().ExcludingVehicleJobs(db)
             where j.UserId == userId
             join v in db.SongVersions.AsNoTracking() on j.VersionId equals v.Id into vj
             from v in vj.DefaultIfEmpty()

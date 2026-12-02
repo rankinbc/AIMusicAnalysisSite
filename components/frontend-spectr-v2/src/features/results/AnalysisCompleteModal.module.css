@@ -610,8 +610,28 @@
   border-color: rgba(0, 229, 176, 0.35);
   background: linear-gradient(135deg, var(--cyan-dim), transparent 70%);
 }
-.step.st_background .spin {
-  animation-duration: 1.6s;
+/* Background step (arrangement): a calm pulsing dot, never a spinner — a
+   spinner on a step that can take minutes read as "stuck". */
+.bgDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--cyan);
+  opacity: 0.45;
+  animation: bgPulse 2s ease-in-out infinite;
+}
+@keyframes bgPulse {
+  50% {
+    opacity: 0.95;
+  }
+}
+.stepNote {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 .stepTag.time {
   /* durations read "54.4s", not "54.4S" */
@@ -744,7 +764,7 @@
   color: var(--muted);
 }
 
-/* gated CTA + safety valve: greyed and inert until the report is ready */
+/* gated CTA: greyed and inert until the report is ready */
 .btn:disabled,
 .btn:disabled:hover {
   cursor: not-allowed;
@@ -758,17 +778,21 @@
   box-shadow: none;
   opacity: 0.7;
 }
-.valve {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  padding: 6px 4px;
-  white-space: nowrap;
+/* Retry on a specialist that didn't finish */
+.retryBtn {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--cyan);
+  border: 1px solid rgba(0, 229, 176, 0.35);
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: transparent;
+  cursor: pointer;
 }
-.valve:hover {
-  color: var(--text);
+.retryBtn:hover,
+.retryBtn:focus-visible {
+  background: var(--cyan-dim);
 }
 
 /* ── Narrow (phone) ───────────────────────────────────────────────────── */
@@ -809,8 +833,12 @@
     transition: none;
   }
   .live .d,
-  .spin {
+  .spin,
+  .bgDot {
     animation: none;
     transition: none;
+  }
+  .bgDot {
+    opacity: 0.8;
   }
 }

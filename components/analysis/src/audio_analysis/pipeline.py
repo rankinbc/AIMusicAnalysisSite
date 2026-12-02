@@ -357,7 +357,12 @@ def rerun_single_phase(
             if progress_cb:
                 progress_cb(8, "ALS Analysis", 1.0)
         else:
-            wav_path = to_wav(file_path)
+            # Phase 7 scores the stored Phase-1 structure and never opens the
+            # audio, so it needs no WAV. Skipping the decode makes resolving a
+            # deferred arrangement instant and independent of the source file
+            # still being on disk (in prod it is only fetched during Phase B).
+            if phase_num != 7:
+                wav_path = to_wav(file_path)
             new_pr = run_single_phase(
                 phase_num,
                 wav_path=wav_path,
@@ -412,12 +417,21 @@ def detect_structure_and_rescore(
     sub-dict in place, then delegates to :func:`rerun_single_phase` for Phase 7
     so every other phase is preserved byte-for-byte.
 
-    On :class:`Allin1Unavailable` (or any analysis error) the Phase-1 structure
-    is patched to the honest non-deferred unavailable shape and Phase 7 still
-    re-runs (→ "not assessed"). This never raises for an unavailable detector —
-    it resolves the deferred state one way or the other.
+    This never raises for a detector problem — it resolves the deferred state
+    one way or the other, and says WHY:
+
+    * detector not installed (:class:`Allin1Unavailable`) → ``unavailable``;
+    * track longer than ``ALLIN1_MAX_SECONDS`` → ``failed`` / ``too_long``
+      (the container is never started);
+    * OOM-killed → ``failed`` / ``out_of_memory``; timed out → ``failed`` /
+      ``timeout``; anything else → ``failed`` / ``error``.
+
+    A crashed detector is NOT reported as ``unavailable``: that reads to the
+    user as "your track has no clear structure", which is untrue.
     """
     from audio_analysis.structure.docker_allin1 import (
+        Allin1OutOfMemory,
+        Allin1Timeout,
         Allin1Unavailable,
         DockerAllin1,
         structure_dict_from_result,
@@ -426,22 +440,93 @@ def detect_structure_and_rescore(
     if progress_cb:
         progress_cb(7, "Arrangement", 0.0)
 
+    duration_s = _prior_duration_seconds(prior_result)
+    max_seconds = _structure_max_seconds()
+    if max_seconds > 0 and duration_s > max_seconds:
+        logger.warning(
+            "Deferred structure detection skipped: track is %.0fs, limit %ds "
+            "(ALLIN1_MAX_SECONDS)", duration_s, max_seconds,
+        )
+        return resolve_structure(
+            prior_result, _failed_structure("too_long"),
+            file_path=file_path, progress_cb=progress_cb,
+        )
+
+    # Arm order matters: OOM and timeout are RuntimeError subclasses.
     try:
         result = DockerAllin1(use_gpu=use_gpu).analyze(file_path)
         structure = structure_dict_from_result(result)
     except Allin1Unavailable as exc:
         logger.warning("Deferred structure detection unavailable: %s", exc)
         structure = {"available": False, "reason": str(exc), "segments": [], "beats": []}
-    except Exception as exc:  # noqa: BLE001 — resolve deferred state; don't crash the job
+    except Allin1OutOfMemory as exc:
         logger.warning("Deferred structure detection failed: %s", exc)
-        structure = {
-            "available": False,
-            "reason": f"allin1 analysis error: {exc}",
-            "segments": [],
-            "beats": [],
-        }
+        structure = _failed_structure("out_of_memory")
+    except Allin1Timeout as exc:
+        logger.warning("Deferred structure detection failed: %s", exc)
+        structure = _failed_structure("timeout")
+    except Exception as exc:  # noqa: BLE001 — resolve deferred state; don't crash the job
+        # The raw exception goes to the log only: `reason` is stored in the
+        # report and must never carry exception text or a filesystem path.
+        logger.warning("Deferred structure detection failed: %s", exc)
+        structure = _failed_structure("error")
 
-    # Fold the detected structure into the stored Phase-1 data, then re-score 7.
+    return resolve_structure(
+        prior_result, structure, file_path=file_path, progress_cb=progress_cb,
+    )
+
+
+# Fixed, user-safe sentences per failure code (stored in the report).
+STRUCTURE_FAILURE_REASONS = {
+    "out_of_memory": "structure detection ran out of memory",
+    "timeout": "structure detection timed out",
+    "too_long": "track is too long for structure detection on this server",
+    "error": "structure detection did not finish",
+}
+
+STRUCTURE_DISABLED_REASON = "structure detection is not enabled on this server"
+
+
+def _failed_structure(error_code: str) -> dict:
+    return {
+        "available": False,
+        "reason": STRUCTURE_FAILURE_REASONS[error_code],
+        "error_code": error_code,
+        "segments": [],
+        "beats": [],
+    }
+
+
+def _structure_max_seconds() -> int:
+    """``ALLIN1_MAX_SECONDS`` — tracks longer than this skip structure
+    detection (it would burn minutes of batch-pool time and then run out of
+    memory). ``0``/unset/malformed = no limit."""
+    raw = os.getenv("ALLIN1_MAX_SECONDS", "").strip()
+    try:
+        return max(0, int(raw)) if raw else 0
+    except ValueError:
+        return 0
+
+
+def _prior_duration_seconds(prior_result: PipelineResult | dict) -> float:
+    for p in prior_result.get("phases", []) or []:
+        if p.get("phase") == 1 and isinstance(p.get("data"), dict):
+            try:
+                return float(p["data"].get("duration_seconds") or 0.0)
+            except (TypeError, ValueError):
+                return 0.0
+    return 0.0
+
+
+def resolve_structure(
+    prior_result: PipelineResult | dict,
+    structure: dict,
+    *,
+    file_path: str | None = None,
+    progress_cb=None,
+) -> PipelineResult:
+    """Fold *structure* into *prior_result*'s Phase 1, re-score Phase 7 and
+    re-derive the rollups. Needs no audio (Phase 7 reads only stored data)."""
     patched = dict(prior_result)
     phases = [dict(p) for p in patched.get("phases", [])]
     for p in phases:
@@ -449,8 +534,22 @@ def detect_structure_and_rescore(
             p["data"] = {**p["data"], "structure": structure}
             break
     patched["phases"] = phases
+    path = file_path if file_path is not None else str(prior_result.get("file_path", ""))
+    return rerun_single_phase(7, path, patched, progress_cb=progress_cb)
 
-    return rerun_single_phase(7, file_path, patched, progress_cb=progress_cb)
+
+def mark_structure_unavailable(
+    prior_result: PipelineResult | dict,
+    reason: str = STRUCTURE_DISABLED_REASON,
+) -> PipelineResult:
+    """Settle a deferred arrangement as ``unavailable`` without running the
+    detector — for hosts where structure detection is switched off. The caller
+    uses this INSTEAD of enqueuing the background job, so Phase 7 is never
+    left ``pending`` with nothing coming to resolve it."""
+    return resolve_structure(
+        prior_result,
+        {"available": False, "reason": reason, "segments": [], "beats": []},
+    )
 
 
 def _score_to_grade(score: float) -> str:

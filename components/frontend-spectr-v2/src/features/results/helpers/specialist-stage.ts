@@ -71,8 +71,13 @@ export function isRuleEngineVerdict(v: VerdictDto): boolean {
 /** Some specialist already produced verdicts for this analysis — the Triage
  *  auto-run (useSpecialistRuns) then does not fire again. */
 export function hasSpecialistVerdict(verdicts: readonly VerdictDto[] | undefined): boolean {
+  // A failure marker is not a verdict: if the only thing a specialist left
+  // is "Specialist failed", the others must still be allowed to run.
   return (verdicts ?? []).some(
-    (v) => !isRuleEngineVerdict(v) && SPECIALIST_CATALOG.some((m) => m.slug === v.specialist),
+    (v) =>
+      !isRuleEngineVerdict(v) &&
+      v.headline !== 'Specialist failed' &&
+      SPECIALIST_CATALOG.some((m) => m.slug === v.specialist),
   );
 }
 

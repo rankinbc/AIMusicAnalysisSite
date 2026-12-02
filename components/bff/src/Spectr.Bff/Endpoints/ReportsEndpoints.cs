@@ -36,7 +36,8 @@ public static class ReportsEndpoints
 
         // Build base query: analysis_jobs → song_versions → songs (all owned by user)
         var q = db.AnalysisJobs.AsNoTracking()
-            .Where(j => j.UserId == userId);
+            .Where(j => j.UserId == userId)
+            .ExcludingVehicleJobs(db);
 
         // Filter by date range on dispatched_at
         if (startDate.HasValue) q = q.Where(j => j.DispatchedAt >= startDate.Value);

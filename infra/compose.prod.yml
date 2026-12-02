@@ -128,6 +128,13 @@ services:
       S3_REGION: "auto"
       RESEND_API_KEY: "${RESEND_API_KEY:?}"
       SPECTR_REQUIRE_EMAIL: "1"
+      # Background structure detection (allin1 in Docker) is OFF in prod: the
+      # worker containers have no Docker access, so every structure job used
+      # to be created only to fail. With it off, Phase 7 is written as
+      # "unavailable" in the first result and no second job exists. Turning it
+      # on needs a detector the worker can actually run — docs/runbook.md
+      # "Structure detection switch".
+      STRUCTURE_DETECTION_ENABLED: "${STRUCTURE_DETECTION_ENABLED:-0}"
       # Story 10.3 — metrics exporter (:9191, scraped internally) + Sentry.
       # PROMETHEUS_MULTIPROC_DIR MUST be set here (env, pre-import): the
       # dramatiq middleware only sets it in after_process_boot, which is

@@ -38,6 +38,10 @@ public sealed class GuestStemsByteCapAndRaceTests(WebApplicationFactory<Program>
             => throw new InvalidOperationException("redis unavailable (test double)");
         public Task ReleaseAsync(string key, string token, CancellationToken ct = default)
             => Task.CompletedTask;
+        public Task ForceReleaseAsync(string key, CancellationToken ct = default)
+            => Task.CompletedTask;
+        public Task<bool> IsHeldAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(false);
     }
 
     // Task G7a (R3a) — another guest request (or this same guest's own
@@ -51,6 +55,10 @@ public sealed class GuestStemsByteCapAndRaceTests(WebApplicationFactory<Program>
             => Task.FromResult<string?>(null);
         public Task ReleaseAsync(string key, string token, CancellationToken ct = default)
             => throw new InvalidOperationException("must never release a lock this request never acquired");
+        public Task ForceReleaseAsync(string key, CancellationToken ct = default)
+            => Task.CompletedTask;
+        public Task<bool> IsHeldAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(false);
     }
 
     private WebApplicationFactory<Program> Build(IDistributedLock? distLock = null) =>

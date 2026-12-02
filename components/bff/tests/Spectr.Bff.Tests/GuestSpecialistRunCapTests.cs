@@ -56,6 +56,10 @@ public sealed class GuestSpecialistRunCapTests(WebApplicationFactory<Program> fa
             => throw new InvalidOperationException("redis unavailable (test double)");
         public Task ReleaseAsync(string key, string token, CancellationToken ct = default)
             => Task.CompletedTask;
+        public Task ForceReleaseAsync(string key, CancellationToken ct = default)
+            => Task.CompletedTask;
+        public Task<bool> IsHeldAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(false);
     }
 
     // Random per Build() so re-runs never collide with a `demo_create`

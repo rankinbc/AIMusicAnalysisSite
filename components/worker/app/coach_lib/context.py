@@ -34,6 +34,7 @@ def build_context_bundle(
     flattened_analysis: dict[str, Any],
     verdicts: Iterable[dict[str, Any]],
     conversation_tail: Iterable[dict[str, Any]],
+    specialists_pending: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Pure builder. Inputs come pre-loaded from the actor's Phase A; this
     function does no DB I/O so it stays unit-testable without a session.
@@ -65,7 +66,27 @@ def build_context_bundle(
     if len(tail) > _TAIL_CAP:
         tail = tail[-_TAIL_CAP:]
 
+    pending = sorted({str(p) for p in specialists_pending if p})
+    findings_status: dict[str, Any] = {}
+    if pending:
+        # Transparency (owner rule 2026-12-02): the report can be opened while
+        # specialists are still running. The coach must not present the
+        # verdicts below as the complete picture.
+        findings_status = {
+            "findings_status": {
+                "complete": False,
+                "specialists_still_running": pending,
+                "instruction": (
+                    "These specialists have not reported yet, so the verdicts list is "
+                    "incomplete. If the user asks for the full picture, or about an area "
+                    "one of them covers, say that it is still being analyzed and that more "
+                    "findings will appear in the report shortly. Never claim the list is final."
+                ),
+            }
+        }
+
     return {
+        **findings_status,
         "analysis": flattened_analysis,
         "verdicts": top_verdicts,
         "als_summary": als_summary,
@@ -151,3 +172,33 @@ def _resolve_path(path: str, bundle: dict[str, Any]) -> Any:
                 return None
             current = current[i]
     return current
+
+
+# ── findings completeness ──────────────────────────────────────────────────
+
+# A routed specialist with no verdict row this long after the analysis was
+# written is not "still running" — it never ran (stem-only, refused, lost).
+PENDING_WINDOW_SECONDS = 20 * 60
+
+
+def pending_specialists(
+    routing_plan: Any,
+    verdicts: Iterable[dict[str, Any]],
+    *,
+    analysis_age_seconds: float | None,
+    degraded: bool = False,
+) -> list[str]:
+    """Routed specialists that have not written a verdict (or a fail-marker)
+    yet. Empty when nothing is plausibly still coming: no plan, a degraded
+    analysis, or an analysis older than ``PENDING_WINDOW_SECONDS``."""
+    if degraded or not isinstance(routing_plan, dict):
+        return []
+    if analysis_age_seconds is None or analysis_age_seconds > PENDING_WINDOW_SECONDS:
+        return []
+    routed = [
+        str(e.get("name"))
+        for e in (routing_plan.get("specialists_to_run") or [])
+        if isinstance(e, dict) and e.get("name")
+    ]
+    reported = {str(v.get("specialist")) for v in verdicts if v}
+    return [slug for slug in routed if slug not in reported]

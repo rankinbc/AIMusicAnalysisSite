@@ -19,6 +19,21 @@ export function settledSlugs(specialists: readonly SpecialistStatus[] | undefine
   return new Set((specialists ?? []).filter((sp) => sp.status !== 'idle').map((sp) => sp.slug));
 }
 
+/** Statuses with a retried specialist's stale `failed` shown as `idle`: the
+ *  server deletes the failure marker when the retry is accepted, but the
+ *  cached list still says `failed` until the next poll. Returns the input
+ *  array itself when nothing is masked. */
+export function maskRetrying(
+  specialists: SpecialistStatus[] | undefined,
+  retrying: ReadonlySet<string>,
+): SpecialistStatus[] | undefined {
+  if (!specialists || retrying.size === 0) return specialists;
+  if (!specialists.some((sp) => sp.status === 'failed' && retrying.has(sp.slug))) return specialists;
+  return specialists.map((sp) =>
+    sp.status === 'failed' && retrying.has(sp.slug) ? { ...sp, status: 'idle' as const } : sp,
+  );
+}
+
 /** The truthful running set: dispatched, not yet settled, not expired. */
 export function activeRunningSlugs(
   dispatched: DispatchedRuns,

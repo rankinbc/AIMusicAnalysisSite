@@ -15,6 +15,7 @@ import { useSpecialistRuns } from '../useSpecialistRuns';
 // ── hook mocks (useSpecialistRuns reads the verdicts query + run mutation) ──
 let verdictsData: VerdictsListResponse | undefined;
 const mutateAsync = vi.fn<(slug: string) => Promise<unknown>>();
+const retryAsync = vi.fn<(slug: string) => Promise<unknown>>();
 const useVerdictsSpy = vi.fn();
 vi.mock('../../../api/hooks', () => ({
   useVerdicts: (jobId: string, opts: unknown) => {
@@ -22,6 +23,7 @@ vi.mock('../../../api/hooks', () => ({
     return { data: verdictsData };
   },
   useRunSpecialist: () => ({ mutateAsync }),
+  useRetrySpecialist: () => ({ mutateAsync: retryAsync }),
 }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('../GenreCorrectChip', () => ({ GenreCorrectChip: () => null }));
@@ -171,6 +173,57 @@ describe('useSpecialistRuns', () => {
     expect(result.current.running.size).toBe(0);
     const finalOpts = useVerdictsSpy.mock.lastCall?.[1] as { optimisticRunning: ReadonlySet<string> };
     expect(finalOpts.optimisticRunning.size).toBe(0);
+  });
+
+  it('a run the server reports in flight shows as running without being re-dispatched (reload)', () => {
+    verdictsData = {
+      ...response([st('low_end', 'cached'), st('clarity', 'idle'), st('loudness', 'idle')]),
+      verdicts: [{ specialist: 'low_end', headline: 'Sub too hot', source: 'rule_engine' } as never],
+      inFlight: ['clarity', 'loudness'],
+    };
+    const { result, rerender } = renderHook(() =>
+      useSpecialistRuns({ jobId: 'j', analysisId: 'a', hasStems: false }),
+    );
+    rerender();
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect([...result.current.running].sort()).toEqual(['clarity', 'loudness']);
+    // …and the poll stays alive for them.
+    const opts = useVerdictsSpy.mock.lastCall?.[1] as { optimisticRunning: ReadonlySet<string> };
+    expect([...opts.optimisticRunning].sort()).toEqual(['clarity', 'loudness']);
+
+    verdictsData = { ...verdictsData, specialists: [st('low_end', 'cached'), st('clarity', 'cached'), st('loudness', 'cached')], inFlight: [] };
+    rerender();
+    rerender();
+    expect(result.current.running.size).toBe(0);
+  });
+
+  it('retry: posts the retry, shows the specialist as running (not failed) until the server answers', async () => {
+    retryAsync.mockReset();
+    retryAsync.mockResolvedValue({ status: 'queued' });
+    verdictsData = {
+      ...response([st('low_end', 'cached'), st('clarity', 'failed'), st('loudness', 'cached')]),
+      verdicts: [{ specialist: 'low_end', headline: 'Sub too hot', source: 'rule_engine' } as never],
+    };
+    const { result, rerender } = renderHook(() =>
+      useSpecialistRuns({ jobId: 'j', analysisId: 'a', hasStems: false }),
+    );
+    expect(result.current.running.size).toBe(0);
+    await act(async () => {
+      await result.current.retrySpecialist('clarity');
+    });
+    expect(retryAsync).toHaveBeenCalledWith('clarity');
+    expect(mutateAsync).not.toHaveBeenCalled(); // never the plain run
+    expect([...result.current.running]).toEqual(['clarity']);
+    expect(result.current.data?.specialists.find((sp) => sp.slug === 'clarity')?.status).toBe('idle');
+
+    // The retried run fails again → shown as failed again, no longer running.
+    verdictsData = { ...verdictsData, specialists: [st('low_end', 'cached'), st('clarity', 'idle'), st('loudness', 'cached')] };
+    rerender();
+    verdictsData = { ...verdictsData, specialists: [st('low_end', 'cached'), st('clarity', 'failed'), st('loudness', 'cached')] };
+    rerender();
+    rerender();
+    expect(result.current.data?.specialists.find((sp) => sp.slug === 'clarity')?.status).toBe('failed');
+    expect(result.current.running.size).toBe(0);
   });
 
   it('skips stem-only specialists without stems and already-settled ones', () => {

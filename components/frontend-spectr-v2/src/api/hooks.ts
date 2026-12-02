@@ -688,6 +688,21 @@ export function useRunSpecialist(jobId: string) {
   });
 }
 
+/** Re-run a specialist that FAILED (`?retry=true`). The server clears the
+ *  failure marker and dispatches again; a plain run of a failed specialist is
+ *  refused, so the auto-run can never loop on one. */
+export function useRetrySpecialist(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (slug: string) =>
+      fetcher<RunSpecialistResponse>({
+        url: `/reports/${jobId}/verdicts/run/${slug}?retry=true`,
+        method: 'POST',
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['verdicts', jobId] }),
+  });
+}
+
 /** Dispatch deterministic fix-rack generation (POST → 202 queued). Poll the
  *  result with `useFixRack`. */
 export function useGenerateFixRack(jobId: string) {

@@ -99,9 +99,26 @@ describe('narrate — the run, as it lands', () => {
     const settled = (data: Record<string, unknown>) => run({ fj: fj([{ phase: 7, status: 'ok', data }]) });
     expect(byId(settled({ arrangement_status: 'unavailable' }), 'p7:pending')).toBeUndefined();
     expect(txt(settled({ arrangement_status: 'unavailable' }), 'p7:settled')).toBe(
-      'I couldn’t detect a clear structure, so the arrangement isn’t graded.',
+      'Structure mapping isn’t available on this server, so the arrangement isn’t graded.',
     );
-    expect(txt(settled({ arrangement_status: 'failed' }), 'p7:settled')).toContain('couldn’t detect');
+    // Never worded as the track lacking structure.
+    for (const data of [
+      { arrangement_status: 'unavailable' },
+      { arrangement_status: 'failed' },
+      { arrangement_status: 'failed', arrangement_error_code: 'too_long' },
+      { arrangement_status: 'failed', arrangement_error_code: 'out_of_memory', arrangement_error: 'C:/x.wav' },
+    ]) {
+      const t = txt(settled(data), 'p7:settled');
+      expect(t).not.toMatch(/couldn’t detect|clear structure/i);
+      expect(t).not.toContain('x.wav');
+      expect(t).toContain('isn’t graded');
+    }
+    expect(txt(settled({ arrangement_status: 'failed', arrangement_error_code: 'too_long' }), 'p7:settled')).toContain(
+      'too long',
+    );
+    expect(txt(run({ fj: fj([{ phase: 7, status: 'ok', data: { arrangement_status: 'pending' } }]) }), 'p7:pending')).toContain(
+      'You don’t need to wait for it',
+    );
     expect(txt(settled({ arrangement_status: 'scored', grade: 'B', section_count: 8 }), 'p7:settled')).toBe(
       'Arrangement: grade B across 8 sections.',
     );
@@ -179,7 +196,7 @@ describe('narrate — triage, plan, specialists', () => {
       { severity: 'moderate', text: 'Sub too hot' },
     ]);
     expect(back.more).toBeUndefined();
-    expect(txt(ls, 'back:loudness')).toBe('I couldn’t finish — you can re-run me from the full report.');
+    expect(txt(ls, 'back:loudness')).toBe('I couldn’t finish this one — hit Retry and I’ll take another run at it.');
     expect(byId(ls, 'back:loudness')).toMatchObject({ tone: 'warn', speaker: { kind: 'specialist' } });
     expect(txt(ls, 'back:stereo')).toBe('I found no issues — this part of your mix holds up.');
     expect(byId(ls, 'back:stereo')!.items).toBeUndefined();
@@ -210,13 +227,38 @@ describe('narrate — triage, plan, specialists', () => {
   });
 
   it('the closing line links to the full report and is the last message', () => {
-    const ls = run({ routingPlan: plan(), stage: stage([row('a', 'A', 'done', '', 0)]) });
+    const scored = fj([{ phase: 7, status: 'ok', data: { arrangement_status: 'scored', grade: 'B' } }]);
+    const ls = run({ fj: scored, routingPlan: plan(), stage: stage([row('a', 'A', 'done', '', 0)]) });
     const closer = ls.at(-1)!;
     expect(closer.id).toBe(CLOSER_ID);
     expect(messageText(closer)).toBe(
       'We have a good enough analysis to get started. Let’s view the full report. You can also dig deeper with more AI specialists or talk to me about the mix. Let’s go to the Full Report and determine how we can improve this mix.',
     );
     expect(closer.parts).toContainEqual({ link: 'Full Report' });
+  });
+
+  it('the closer never presents a partial picture as final', () => {
+    const scored = fj([{ phase: 7, status: 'ok', data: { arrangement_status: 'scored', grade: 'B' } }]);
+    const running = stage([row('a', 'A', 'done', '', 0), row('b', 'B', 'running')]);
+    // Not ready yet → no closer.
+    expect(byId(run({ fj: scored, routingPlan: plan(), stage: running }), CLOSER_ID)).toBeUndefined();
+    // Report unlocked early, a specialist still running → the early wording.
+    const early = run({ fj: scored, routingPlan: plan(), stage: running, reportReady: true });
+    expect(early.at(-1)!.id).toBe(CLOSER_ID);
+    expect(messageText(early.at(-1)!)).toBe(
+      'We have enough to get started — the rest of the specialists will keep reporting in the full report. Let’s go to the Full Report.',
+    );
+    expect(messageText(early.at(-1)!)).not.toContain('good enough analysis');
+    // Arrangement still mapping → both variants say so.
+    const pend = run({ routingPlan: plan(), stage: running, reportReady: true });
+    expect(messageText(pend.at(-1)!)).toContain('The arrangement is still mapping in the background');
+    const donePend = run({ routingPlan: plan(), stage: stage([row('a', 'A', 'done', '', 0)]) });
+    expect(messageText(donePend.at(-1)!)).toContain('The arrangement is still mapping in the background');
+    expect(messageText(donePend.at(-1)!)).toContain('good enough analysis');
+    // Triage still choosing after the early-open timer → still an honest closer.
+    const noPlan = run({ fj: scored, stage: { planReady: false, rows: [], settled: 0, total: 0, complete: false }, reportReady: true });
+    expect(noPlan.at(-1)!.id).toBe(CLOSER_ID);
+    expect(messageText(noPlan.at(-1)!)).toContain('the rest of the specialists will keep reporting');
   });
 
   it('specialists report back in arrival order (settleOrder), not priority order', () => {

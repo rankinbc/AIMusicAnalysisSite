@@ -13,10 +13,21 @@
  * Time-based "still working" lines live in coachWaitLines.ts.
  *
  * The closing line (CLOSER_ID) is always the LAST message: it's earned when
- * the report is ready (static analysis complete + specialists settled), and
- * the log keeps it last even if a late line (a background arrangement
- * result) arrives after it — see useLiveNarration.appendNew. */
-import type { FinalJson, Phase1Data, RoutingPlanDto, VerdictDto } from '../../../api/types';
+ * the report is ready to open (helpers/report-ready.ts — static analysis
+ * complete + the first specialist back, or 75 s), and the log keeps it last
+ * even if a later line (another specialist reporting back, a background
+ * arrangement result) arrives after it — see useLiveNarration.appendNew.
+ * Its WORDING tracks the state under the same id (appendNew refreshes
+ * content in place): while specialists are still running, or the arrangement
+ * is still mapping, it says so — it never presents a partial picture as
+ * final. */
+import type {
+  FinalJson,
+  Phase1Data,
+  Phase7Data,
+  RoutingPlanDto,
+  VerdictDto,
+} from '../../../api/types';
 import { phaseLines } from './coachPhaseLines';
 import type { RunStatus } from './liveRun';
 import { sortFindings } from './liveFindings';
@@ -63,6 +74,22 @@ export const CLOSER_PARTS: LinePart[] = [
   ' and determine how we can improve this mix.',
 ];
 
+/** Opening sentence while specialists are still running (early open). */
+export const CLOSER_EARLY_LEAD =
+  'We have enough to get started — the rest of the specialists will keep reporting in the full report. ';
+/** Inserted while the arrangement is still mapping in the background. */
+export const CLOSER_ARRANGEMENT_PENDING =
+  'The arrangement is still mapping in the background — no need to wait for it. ';
+
+/** The closing line for the current state. */
+export function closerParts(opts: { specialistsRunning: boolean; arrangementPending: boolean }): LinePart[] {
+  const bg = opts.arrangementPending ? [CLOSER_ARRANGEMENT_PENDING] : [];
+  if (opts.specialistsRunning) {
+    return [CLOSER_EARLY_LEAD, ...bg, 'Let’s go to the ', { link: 'Full Report' }, '.'];
+  }
+  return [...CLOSER_PARTS.slice(0, 2), ...bg, ...CLOSER_PARTS.slice(2)];
+}
+
 export interface NarrationInput {
   status: RunStatus;
   /** Final result, or the partial results while the job runs (liveFinalJson). */
@@ -76,6 +103,9 @@ export interface NarrationInput {
    *  back in arrival order. Settled rows missing from it follow in priority
    *  order. */
   settleOrder?: readonly string[] | undefined;
+  /** "Open full report" is unlocked (isReportReady). Defaults to "every
+   *  routed specialist settled". */
+  reportReady?: boolean | undefined;
 }
 
 const SEVERITY_RANK: Record<string, number> = {
@@ -164,7 +194,16 @@ export function narrate(input: NarrationInput): ChatMessage[] {
   if (big) out.push(coach('big-one', ['The big one so far: ', { b: big.headline }, '.'], 'warn'));
 
   out.push(coach('triage', ['I have enough information to consult some specialists…']));
-  if (!stage.planReady) return out;
+  if (!stage.planReady) {
+    // Triage is slow, but the report is already open-able: say so.
+    if (input.reportReady) {
+      out.push(coach(CLOSER_ID, closerParts({
+        specialistsRunning: true,
+        arrangementPending: arrangementPending(input.fj),
+      }), 'done'));
+    }
+    return out;
+  }
 
   if (stage.total === 0) {
     out.push(
@@ -193,7 +232,7 @@ export function narrate(input: NarrationInput): ChatMessage[] {
       out.push({
         id: `back:${r.slug}`,
         speaker,
-        parts: ['I couldn’t finish — you can re-run me from the full report.'],
+        parts: ['I couldn’t finish this one — hit Retry and I’ll take another run at it.'],
         tone: 'warn',
       });
       continue;
@@ -216,8 +255,18 @@ export function narrate(input: NarrationInput): ChatMessage[] {
     out.push(msg);
   }
 
-  if (stage.complete) out.push(coach(CLOSER_ID, CLOSER_PARTS, 'done'));
+  if (input.reportReady ?? stage.complete) {
+    out.push(coach(CLOSER_ID, closerParts({
+      specialistsRunning: !stage.complete,
+      arrangementPending: arrangementPending(input.fj),
+    }), 'done'));
+  }
   return out;
+}
+
+function arrangementPending(fj: FinalJson): boolean {
+  const p7 = fj.phases?.find((p) => p.phase === 7)?.data as Phase7Data | undefined;
+  return p7?.arrangement_status === 'pending';
 }
 
 /** Plain text of a message (tests, aria). */

@@ -137,3 +137,39 @@ def test_drops_chip_pointing_at_null_value():
     chips = [CoachEvidence(label="LUFS none", path="phase1.lufs_integrated")]
     kept = resolve_evidence(chips, bundle)
     assert kept == []
+
+
+# ── findings completeness (owner rule 2026-12-02) ──────────────────────────
+
+from app.coach_lib.context import PENDING_WINDOW_SECONDS, pending_specialists  # noqa: E402
+
+_PLAN = {"specialists_to_run": [{"name": "low_end"}, {"name": "dynamics"}, {"name": "loudness"}]}
+
+
+def test_pending_specialists_lists_routed_ones_with_no_verdict_yet():
+    verdicts = [{"specialist": "low_end"}, {"specialist": "rule_engine.low_mid"}]
+    assert pending_specialists(_PLAN, verdicts, analysis_age_seconds=60) == ["dynamics", "loudness"]
+
+
+def test_pending_specialists_counts_a_fail_marker_as_reported():
+    verdicts = [{"specialist": s, "headline": "Specialist failed"} for s in ("low_end", "dynamics", "loudness")]
+    assert pending_specialists(_PLAN, verdicts, analysis_age_seconds=60) == []
+
+
+def test_pending_specialists_empty_when_nothing_is_plausibly_coming():
+    assert pending_specialists(None, [], analysis_age_seconds=60) == []
+    assert pending_specialists(_PLAN, [], analysis_age_seconds=60, degraded=True) == []
+    assert pending_specialists(_PLAN, [], analysis_age_seconds=None) == []
+    assert pending_specialists(_PLAN, [], analysis_age_seconds=PENDING_WINDOW_SECONDS + 1) == []
+
+
+def test_bundle_says_findings_are_incomplete_only_while_specialists_run():
+    done = build_context_bundle(flattened_analysis={}, verdicts=[], conversation_tail=[])
+    assert "findings_status" not in done
+    live = build_context_bundle(
+        flattened_analysis={}, verdicts=[], conversation_tail=[],
+        specialists_pending=["loudness", "dynamics"],
+    )
+    assert live["findings_status"]["complete"] is False
+    assert live["findings_status"]["specialists_still_running"] == ["dynamics", "loudness"]
+    assert "Never claim the list is final" in live["findings_status"]["instruction"]

@@ -67,6 +67,10 @@ interface FixBoardProps {
    *  above the board, so the list and the detail both start at the top of the
    *  section. Omit it (Findings, Listen) and nothing renders. */
   listFooter?: ReactNode | undefined;
+  /** More findings are still on the way (specialists running). While set the
+   *  list ends with this "still working" row, the header count reads "so
+   *  far", and the empty state never claims "No issues found". */
+  pendingText?: string | undefined;
 }
 
 interface Row {
@@ -98,6 +102,7 @@ export function FixBoard({
   applyLocked,
   specialistsRun,
   listFooter,
+  pendingText,
 }: FixBoardProps) {
   const findingsMode = mode === 'findings';
   const findings = useMemo(
@@ -200,6 +205,22 @@ export function FixBoard({
   const sel = findings.find((f) => f.id === selId) ?? null;
   const selMove = sel ? moveFor(sel) : null;
 
+  if (findings.length === 0 && pendingText) {
+    return (
+      <div className="fb-empty" data-testid="fb-empty-pending">
+        <div className="es-ic">
+          <span className="fb-pend-dots" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+        <div className="es-t">No findings yet — still analyzing</div>
+        <div className="es-s">{pendingText}. Findings will appear here as they finish.</div>
+      </div>
+    );
+  }
+
   if (findings.length === 0) {
     return (
       <div className="fb-empty">
@@ -262,6 +283,11 @@ export function FixBoard({
         <div className="fb-lh">
           <span className="fb-lt">
             <span className="t">{findingsMode ? 'Findings' : 'Actions'}</span>
+            {pendingText && (
+              <span className="fb-sofar" data-testid="fb-sofar">
+                {findings.length} so far
+              </span>
+            )}
             {findingsMode && specialistsRun && <SpecialistsRunChip {...specialistsRun} />}
           </span>
           {/* Title row: "Actions · Select all"; the filters wrap to one row
@@ -348,6 +374,16 @@ export function FixBoard({
                 </div>
               );
             })
+          )}
+          {pendingText && (
+            <div className="fb-pending" role="status" data-testid="fb-pending-row">
+              <span className="fb-pend-dots" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+              {pendingText}
+            </div>
           )}
         </div>
         {listFooter != null && <div className="fb-lfoot">{listFooter}</div>}

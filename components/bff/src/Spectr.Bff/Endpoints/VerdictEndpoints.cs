@@ -48,6 +48,7 @@ public static class VerdictEndpoints
         IJobQueue queue,
         IMemoryCache cache,
         CreditLedgerService credits,
+        GuestLimits guestLimits,
         CancellationToken ct)
     {
         var userId = user.UserId();
@@ -117,7 +118,7 @@ public static class VerdictEndpoints
         // A fail-marker verdict is recognizable by headline "Specialist failed"
         // (set by the Python actor on exception).
         var failedSlugs = rows
-            .Where(r => r.Verdict.Headline == "Specialist failed")
+            .Where(r => r.Verdict.Headline == FailMarkerHeadline)
             .Select(r => r.Verdict.Specialist)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -141,7 +142,19 @@ public static class VerdictEndpoints
         var plan = ParseRoutingPlan(analysisRow.RoutingPlan);
         var degradation = ParseDegradationNotice(analysisRow.DegradationNotice);
 
-        return Results.Ok(new VerdictsListResponse(verdictDtos, statuses, plan, degradation));
+        // Routed specialists with no verdict yet: are any still in flight?
+        var unsettledRouted = (plan?.SpecialistsToRun ?? [])
+            .Select(e => e.Name)
+            .Where(slug => !slugsWithVerdict.Contains(slug))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var inFlight = unsettledRouted.Count == 0
+            ? null
+            : await guestLimits.SpecialistRunsInFlightAsync(analysisRow.Id, unsettledRouted, ct);
+
+        return Results.Ok(new VerdictsListResponse(
+            verdictDtos, statuses, plan, degradation,
+            inFlight is { Count: > 0 } ? inFlight : null));
     }
 
     // The Python actor writes `routing_plan` and `degradation_notice` as
@@ -182,6 +195,9 @@ public static class VerdictEndpoints
     }
 
     // POST /api/reports/{jobId}/verdicts/run/{specialist}
+    // Headline of the worker's fail-marker verdict (verdict_actor._persist_fail_marker).
+    internal const string FailMarkerHeadline = "Specialist failed";
+
     private static async Task<IResult> RunSpecialist(
         Guid jobId,
         string specialist,
@@ -191,7 +207,8 @@ public static class VerdictEndpoints
         GuestLimits guestLimits,
         EntitlementService ents,
         CreditLedgerService credits,
-        CancellationToken ct)
+        CancellationToken ct,
+        [FromQuery(Name = "retry")] bool retry = false)
     {
         if (!SpecialistCatalog.SlugSet.Contains(specialist))
             return Results.BadRequest(new { error = "Unknown specialist slug." });
@@ -204,10 +221,42 @@ public static class VerdictEndpoints
             .FirstOrDefaultAsync(ct);
         if (analysis is null) return Results.NotFound();
 
-        var exists = await db.Verdicts.AsNoTracking()
-            .AnyAsync(v => v.AnalysisId == analysis.Id && v.Specialist == specialist, ct);
-        if (exists)
-            return Results.Conflict(new { error = "Specialist already has a verdict for this analysis. Dismiss it first to re-run.", status = "exists" });
+        var existing = await db.Verdicts.AsNoTracking()
+            .Where(v => v.AnalysisId == analysis.Id && v.Specialist == specialist)
+            .Select(v => new { v.Id, v.Headline })
+            .ToListAsync(ct);
+        if (existing.Count > 0)
+        {
+            // `?retry=true` re-runs a specialist that FAILED (its rows include
+            // the worker's fail-marker). It is explicit on purpose: the
+            // frontend's auto-run must never re-dispatch a failed specialist on
+            // every page load. A specialist that produced real verdicts is
+            // never re-run.
+            var failed = existing.Any(v => v.Headline == FailMarkerHeadline);
+            if (!(retry && failed))
+                return Results.Conflict(new
+                {
+                    error = failed
+                        ? "This specialist didn't finish. Retry it to run it again."
+                        : "Specialist already has a verdict for this analysis.",
+                    status = failed ? "failed" : "exists",
+                });
+
+            // The failed attempt's charge (if any) is refunded before its
+            // marker goes — the list endpoint refunds lazily off the marker,
+            // so deleting it first could strand the charge. Idempotent.
+            await credits.RefundChargeAsync(userId,
+                $"specialist:{analysis.Id}:{specialist}",
+                $"reversal:specialist:{analysis.Id}:{specialist}", ct);
+
+            // Clear the failed attempt entirely (marker + any partial rows it
+            // wrote before failing) so the worker's "verdict exists" guard
+            // lets the new run through and nothing is duplicated.
+            var ids = existing.Select(v => v.Id).ToList();
+            await db.VerdictUserStates.Where(s => ids.Contains(s.VerdictId)).ExecuteDeleteAsync(ct);
+            await db.Verdicts.Where(v => ids.Contains(v.Id)).ExecuteDeleteAsync(ct);
+            await guestLimits.ClearFinishedSpecialistRunAsync(analysis.Id, specialist);
+        }
 
         // Credit economy — the analysis price already covers the specialists
         // triage routed; any other specialist costs credits (Pro: included).

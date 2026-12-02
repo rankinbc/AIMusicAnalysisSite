@@ -176,7 +176,7 @@ public sealed class SongMetadataEndpointsTests(WebApplicationFactory<Program> fa
             });
             db.AnalysisJobs.Add(new AnalysisJob
             {
-                Id = jobId, UserId = ownerId, VersionId = versionId, Status = "complete",
+                Id = jobId, UserId = ownerId, VersionId = versionId, Status = "complete", Tier = "free",
             });
             // Owner's own tag — must still be visible.
             db.SongTags.Add(new SongTag { SongId = songId, UserId = ownerId, Name = "mine" });

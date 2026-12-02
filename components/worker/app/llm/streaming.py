@@ -58,7 +58,7 @@ from .errors import (
     LlmTimeoutError,
 )
 from .fake import fake_coach_stream_chunks, fake_response_text
-from .settings import get_llm_settings
+from .settings import MAX_TIMEOUT_ATTEMPTS, get_llm_settings
 
 logger = logging.getLogger(__name__)
 
@@ -204,6 +204,7 @@ def stream_complete_sync(
 
     last_exc: Exception | None = None
     last_model = primary
+    timeouts = 0
 
     for attempt_model in models_to_try:
         last_model = attempt_model
@@ -222,6 +223,18 @@ def stream_complete_sync(
                 first_event = next(gen)
             except _RETRYABLE as e:
                 last_exc = e
+                if isinstance(e, LlmTimeoutError):
+                    # Same bound as gateway.complete: at most
+                    # MAX_TIMEOUT_ATTEMPTS timed-out attempts per call.
+                    timeouts += 1
+                    if timeouts >= MAX_TIMEOUT_ATTEMPTS:
+                        give_up = True
+                        break
+                    if attempt_model != models_to_try[-1]:
+                        break  # → fallback model
+                    if retry < settings.llm_max_retries:
+                        continue
+                    break
                 if retry < settings.llm_max_retries:
                     time.sleep(_RETRY_BASE_S * (2 ** retry))
                     continue
