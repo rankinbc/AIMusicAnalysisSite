@@ -277,16 +277,33 @@ prod gains Docker access. `""` / `"0"` return to the pre-cap "no limit" state
   the SPA shell for `/metrics`).
 - **Grafana**: `127.0.0.1:3000` only — reach it with
   `ssh -L 3000:localhost:3000 <vps>`. Login admin / `GRAFANA_ADMIN_PASSWORD`.
-  The `SPECTR / SPECTR Ops` dashboard is file-provisioned (10 panels:
-  queue depth, job p90, success rate, hourly outcomes, LLM spend vs budget,
-  spend rate, helpful/wrong, validation rejects, MRR proxy, HTTP p95).
-- **Grafana read-only DB role** (run once on the VPS):
+  The `SPECTR / SPECTR Ops` dashboard is file-provisioned. Top section
+  **Usage** (real visitors from `analytics_events` + product use): visitors
+  today/7d/30d, uploads, sign-ups, last real visit, daily visitors & actions,
+  funnel, sources, top pages, recent activity, analyses/coach/LLM cost per
+  day. It excludes the internal accounts listed in the hidden `internal_ids`
+  dashboard variable (showcase, Resend test, owner accounts — edit the JSON's
+  `templating` block to change it) and any tab session that requested a
+  `.xml`/`.php`/`.txt` path (JS-running crawlers probing sitemaps). Anonymous
+  visits by the owner can't be told apart (no IP stored). Section
+  **Operations**: queue depth, job p90, success rate, hourly outcomes, LLM
+  spend vs budget, spend rate, helpful/wrong, validation rejects, MRR proxy,
+  HTTP p95.
+- **Grafana read-only DB role** — DONE on prod 2026-12-02 (before that the
+  datasource failed auth and every Postgres panel was empty). Least
+  privilege: only the tables the dashboard reads, and on `users` only
+  non-PII columns. A new panel reading another table needs its own GRANT.
+  Password lives in `/opt/spectr/.env` as `GRAFANA_PG_PASSWORD`; Grafana
+  reads it at container start (`IMAGE_TAG=<current sha> docker compose -f
+  compose.prod.yml up -d --no-deps grafana` after changing it).
   ```sql
-  CREATE ROLE grafana LOGIN PASSWORD '<GRAFANA_PG_PASSWORD>';
+  CREATE ROLE grafana LOGIN PASSWORD '<GRAFANA_PG_PASSWORD>' CONNECTION LIMIT 5;
+  ALTER ROLE grafana SET default_transaction_read_only = on;
   GRANT CONNECT ON DATABASE spectr TO grafana;
   GRANT USAGE ON SCHEMA public TO grafana;
-  GRANT SELECT ON ALL TABLES IN SCHEMA public TO grafana;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO grafana;
+  GRANT SELECT ON analysis_jobs, analytics_events, coach_messages, conversations,
+    feature_flags, llm_calls, subscriptions, verdict_user_state TO grafana;
+  GRANT SELECT (id, is_guest, created_at) ON users TO grafana;
   ```
 - **PostHog** (EU): project key = CI secret `VITE_POSTHOG_KEY`. Product
   events: `upload_completed` (attachment flags), `report_viewed`,

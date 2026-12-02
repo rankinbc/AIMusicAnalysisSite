@@ -9,6 +9,605 @@
   },
   "panels": [
     {
+      "id": 100,
+      "type": "row",
+      "title": "Usage \u2014 real visitors (internal accounts excluded)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 101,
+      "type": "stat",
+      "title": "Visitors today",
+      "description": "Distinct visitors since midnight UTC. A visitor = signed-in user, else one browser tab session.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COUNT(DISTINCT who) FROM ev WHERE occurred_at >= date_trunc('day', now())"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 102,
+      "type": "stat",
+      "title": "Visitors \u00b7 7 days",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COUNT(DISTINCT who) FROM ev WHERE occurred_at >= now() - interval '7 days'"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 103,
+      "type": "stat",
+      "title": "Visitors \u00b7 30 days",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COUNT(DISTINCT who) FROM ev WHERE occurred_at >= now() - interval '30 days'"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 104,
+      "type": "stat",
+      "title": "Uploads \u00b7 30 days",
+      "description": "Distinct visitors who started an upload/analysis.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COUNT(DISTINCT who) FROM ev WHERE occurred_at >= now() - interval '30 days' AND event IN ('upload_completed','guest_upload_started','analyze_started')"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 105,
+      "type": "stat",
+      "title": "Sign-ups \u00b7 30 days",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id) SELECT COUNT(*) FROM users WHERE NOT is_guest AND created_at >= now() - interval '30 days' AND id NOT IN (SELECT id FROM internal)"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 106,
+      "type": "stat",
+      "title": "Last real visit",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT EXTRACT(EPOCH FROM max(occurred_at)) * 1000 AS last_visit FROM ev"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 107,
+      "type": "timeseries",
+      "title": "Daily visitors & actions (30 days)",
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 0,
+        "y": 5
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "timeFrom": "30d",
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT date_trunc('day', occurred_at) AS time, COUNT(DISTINCT who) AS visitors, COUNT(DISTINCT who) FILTER (WHERE event = 'demo_cta_clicked') AS tried_demo, COUNT(DISTINCT who) FILTER (WHERE event IN ('upload_completed','guest_upload_started','analyze_started')) AS uploaded, COUNT(DISTINCT who) FILTER (WHERE event = 'report_viewed') AS viewed_report FROM ev WHERE $__timeFilter(occurred_at) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 108,
+      "type": "bargauge",
+      "title": "Funnel (30 days, distinct visitors)",
+      "description": "Each step counts visitors who reached it in the window; a visitor is a tab session until they sign in, so read steps as counts, not one tracked person.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 5
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "timeFrom": "30d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COUNT(DISTINCT who) AS \"1 visited\", COUNT(DISTINCT who) FILTER (WHERE event IN ('demo_cta_clicked','demo_started')) AS \"2 tried demo\", COUNT(DISTINCT who) FILTER (WHERE event IN ('upload_completed','guest_upload_started','analyze_started')) AS \"3 uploaded\", COUNT(DISTINCT who) FILTER (WHERE event = 'report_viewed') AS \"4 viewed report\", COUNT(DISTINCT who) FILTER (WHERE event = 'signup_completed') AS \"5 signed up\", COUNT(DISTINCT who) FILTER (WHERE event = 'email_verified') AS \"6 verified email\", COUNT(DISTINCT who) FILTER (WHERE event = 'purchase_completed') AS \"7 purchased\" FROM ev WHERE $__timeFilter(occurred_at)"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 109,
+      "type": "table",
+      "title": "Where visitors come from (30 days)",
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 13
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "timeFrom": "30d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COALESCE(NULLIF(source,''), NULLIF(referrer,''), 'direct / unknown') AS source, COUNT(DISTINCT who) AS visitors FROM ev WHERE $__timeFilter(occurred_at) GROUP BY 1 ORDER BY 2 DESC LIMIT 15"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none yet"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 110,
+      "type": "table",
+      "title": "Top pages (30 days)",
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 13
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "timeFrom": "30d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT COALESCE(path, '?') AS page, COUNT(*) AS views, COUNT(DISTINCT who) AS visitors FROM ev WHERE $__timeFilter(occurred_at) AND event = 'page_viewed' GROUP BY 1 ORDER BY 3 DESC, 2 DESC LIMIT 15"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none yet"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 111,
+      "type": "table",
+      "title": "Recent activity",
+      "description": "Latest 50 events from real visitors, any age.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 13
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "timeFrom": "30d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id), bad AS (SELECT DISTINCT session_id FROM analytics_events WHERE session_id IS NOT NULL AND (user_id IN (SELECT id FROM internal) OR path ~ '[.](xml|php|txt)$')), ev AS (SELECT *, COALESCE(user_id::text, session_id) AS who FROM analytics_events WHERE (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) AND (session_id IS NULL OR session_id NOT IN (SELECT session_id FROM bad))) SELECT occurred_at AS \"when\", event, path, COALESCE(NULLIF(source,''), NULLIF(referrer,''), '') AS source, CASE WHEN user_id IS NOT NULL THEN 'user ' || left(user_id::text, 8) ELSE 'tab ' || left(session_id, 8) END AS visitor FROM ev ORDER BY occurred_at DESC LIMIT 50"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none yet"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 112,
+      "type": "timeseries",
+      "title": "Product use per day \u2014 analyses, coach messages, LLM cost (30 days)",
+      "description": "Analyses dispatched, user coach messages and LLM spend from non-internal accounts (guests included).",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "datasource": {
+        "uid": "spectr-pg"
+      },
+      "timeFrom": "30d",
+      "interval": "1d",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "uid": "spectr-pg"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH internal AS (SELECT unnest('{${internal_ids:raw}}'::uuid[]) AS id) SELECT day AS time, SUM(analyses) AS analyses, SUM(coach_msgs) AS coach_messages, ROUND(SUM(llm_usd)::numeric, 2) AS llm_cost_usd FROM (SELECT date_trunc('day', dispatched_at) AS day, COUNT(*) AS analyses, 0 AS coach_msgs, 0 AS llm_usd FROM analysis_jobs WHERE $__timeFilter(dispatched_at) AND (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) GROUP BY 1 UNION ALL SELECT date_trunc('day', m.created_at), 0, COUNT(*), 0 FROM coach_messages m JOIN conversations c ON c.id = m.conversation_id WHERE $__timeFilter(m.created_at) AND m.role = 'user' AND c.user_id NOT IN (SELECT id FROM internal) GROUP BY 1 UNION ALL SELECT date_trunc('day', created_at), 0, 0, SUM(cost_usd) FROM llm_calls WHERE $__timeFilter(created_at) AND (user_id IS NULL OR user_id NOT IN (SELECT id FROM internal)) GROUP BY 1) t GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 113,
+      "type": "row",
+      "title": "Operations",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "panels": []
+    },
+    {
       "id": 1,
       "type": "timeseries",
       "title": "Queue depth",
@@ -16,7 +615,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 0
+        "y": 29
       },
       "datasource": {
         "uid": "spectr-prom"
@@ -37,7 +636,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 0
+        "y": 29
       },
       "datasource": {
         "uid": "spectr-prom"
@@ -58,7 +657,7 @@
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 8
+        "y": 37
       },
       "datasource": {
         "uid": "spectr-pg"
@@ -100,7 +699,7 @@
         "h": 8,
         "w": 18,
         "x": 6,
-        "y": 8
+        "y": 37
       },
       "datasource": {
         "uid": "spectr-pg"
@@ -121,7 +720,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 45
       },
       "datasource": {
         "uid": "spectr-pg"
@@ -148,7 +747,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 45
       },
       "datasource": {
         "uid": "spectr-prom"
@@ -169,7 +768,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 24
+        "y": 53
       },
       "datasource": {
         "uid": "spectr-pg"
@@ -191,7 +790,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 24
+        "y": 53
       },
       "datasource": {
         "uid": "spectr-prom"
@@ -212,7 +811,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 24
+        "y": 53
       },
       "datasource": {
         "uid": "spectr-pg"
@@ -234,7 +833,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 61
       },
       "datasource": {
         "uid": "spectr-prom"
@@ -247,5 +846,16 @@
         }
       ]
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "internal_ids",
+        "type": "constant",
+        "hide": 2,
+        "label": "Internal user ids (excluded from Usage)",
+        "query": "558c2c3e-6e01-493c-8f83-658376813c57,e87788f6-6b78-41d5-b700-3a84cabd5091,fd926ec5-59e6-414a-90bb-25aa2933f527,92689116-3cde-4e2a-80c6-7f1eb109bd83"
+      }
+    ]
+  }
 }
