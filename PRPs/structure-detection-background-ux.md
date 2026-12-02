@@ -21,13 +21,18 @@ survives reload, shows on other tabs, resolves to "all in"), calm Arrangement st
 `TimeLimitExceeded`, and the switch-off path (Phase 7 `unavailable`, one job row).
 
 Still open, which is why this file is not in `archive/`:
-- Prod data repair of 6 analyses (Task A step 7) — needs the owner's OK.
 - Post-deploy prod check (needs a push to `solo`).
 - A structure run that finishes: the 614 s track ran 16 min, then the Docker engine died
   (host short of memory; numbers in docs/runbook.md "Structure detection switch"). So
   "second run shows no `Downloading:`" and the `too_long` guard were not seen live (unit-tested).
 - Retry not exercised live (no specialist failed); covered by BFF + frontend tests.
-- Task 0's commit exists (`86460d1`); nothing else is committed.
+- Committed as `a7cb0be` (not pushed).
+
+Done 2026-12-02 with the owner's OK: prod data repair. 7 analyses (one more than planned) had
+Phase 7 `failed` with a server path in `arrangement_error`; all now `unavailable` with the
+error text removed. Backup of the whole `analyses` table is on the VM at
+`~/repair-2026-12-02-analyses-phase7.sql.gz`. The 8 failed structure job rows were left; the
+vehicle-job filter hides them once this is deployed.
 
 ## Goal
 
