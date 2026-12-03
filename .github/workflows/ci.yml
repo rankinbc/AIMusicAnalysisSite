@@ -173,7 +173,9 @@ jobs:
   # build whose public pages throw, lose their h1, or scroll sideways on a
   # phone never ships.
   public-smoke:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where the installed Playwright
+    # cannot install chromium. Unpin after bumping @playwright/test.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [frontend]
     defaults:
