@@ -115,6 +115,19 @@ Redesign landed and verified against code; all 7 docs moved to `archive/2026-06-
 
 | File | Note |
 |---|---|
+| `export-check-mix-or-master.md` | DRAFT 2026-12-02 — flat-top (limiter left on) detector + mix/master "upload stage" so an unmastered mix is not judged as a master. Suggested first of this batch. |
+| `preview-master.md` | DRAFT 2026-12-02 — rendered-file question answered YES by the owner 2026-12-02 (reverses the 2026-10-04 "No rendered file" decision). Build first; `improved-track-download.md` reuses it. |
+| `improved-track-download.md` | DRAFT 2026-12-02 (revised same day on the owner's correction) — M1: automatic 45 s clip of the visitor's own song with the rule-engine fixes, made in the browser, nothing stored, open to first-time visitors. M2: full-length file from the rack for signed-in users (needs `preview-master.md`). Open: "AI recommended" wording vs rule-based fixes. |
+| `genre-feel-measured-placement.md` | DRAFT 2026-12-02 — trance-only percentile placement (pump, four-on-the-floor, off-beat hats, width, energy contrast). Records that phase 6's genre-profile load has never worked at runtime. |
+| `chords-progression-and-camelot.md` | DRAFT 2026-12-02 — chords per bar + Camelot key in the Arrange prep (`PREP_VERSION` bump). |
+| `your-sound-profile.md` | DRAFT 2026-12-02 — compare against the user's own marked mixes; Part B (14-band tone) waits for the owner. |
+| `kick-and-bass-card.md` | DRAFT 2026-12-02 — stems tier: kick tail, tail pitch, kick vs bass, ducking; adds `phase4.stems.kick_bass` (stems golden changes). |
+| `stem-checks-on-the-timeline.md` | DRAFT 2026-12-02 — stems tier: per-16-bar buried / overplayed / crowded / masked strip; new `stem_timelines` table. |
+| `split-my-mix-into-stems.md` | DRAFT 2026-12-02 — opt-in Demucs split on its own queue; **dev-only** (does not fit the prod VM) and **weights licence unresolved**. |
+| `ableton-set-diff-between-versions.md` | DRAFT 2026-12-02 — .als tier: project diff beside the sound delta. Shares `arrange/alsxml.py` with the two below. |
+| `layer-map-from-the-ableton-set.md` | DRAFT 2026-12-02 — .als tier: parts per 16 bars + budgets on the Structure card (`PREP_VERSION` bump). Shares `alsxml.py`. |
+| `take-fixes-to-your-daw.md` | DRAFT 2026-12-02 — export the heard chain as Ableton device presets; needs five templates saved from Live by the owner. |
+| `fix-problems-found-2026-12-02.md` | DRAFT 2026-12-02 — four repairs, run after work in flight: version delete leaves stems/.als/reference files; three wrong CLAUDE.md claims; Ableton fader dB formula (+20 at unity) and the rule + prompts built on it; phase 6 genre profile never loads. |
 | `surface-latent-analysis-datapoints.md` | NOT-STARTED — datapoints computed internally in `phase1_universal.py` but never surfaced into `final_json` / the contract. |
 | `rule-tempo-octave-error.md` | NOT-STARTED — `tempo_octave_error` rule not registered in `rule_engine.py`. |
 | `listen-v3-game-plan-comparison.md` | NOT-STARTED (upstream seam shipped) |
