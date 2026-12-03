@@ -36,8 +36,8 @@ class LlmSettings(BaseSettings):
 
     # Models (NFR24). Operator MUST confirm the exact API model id for their
     # account; these are sensible families and are overridable via env.
-    llm_default_model: str = "claude-sonnet-4-5"
-    llm_fallback_model: str = "claude-haiku-4-5"
+    llm_default_model: str = "claude-sonnet-5-5"
+    llm_fallback_model: str = "claude-haiku-5-5"
 
     # Retry policy (AC6) — gateway owns retries; SDK max_retries is set to 0.
     llm_max_retries: int = 2

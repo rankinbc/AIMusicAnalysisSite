@@ -147,4 +147,4 @@ def test_live_coach_prompt_loads():
     # model emits it deterministically (and so any prompt edit that
     # accidentally drops the contract surfaces here, not in production).
     assert "<<<EVIDENCE>>>" in body
-    assert load_coach_grounded_model() == "claude-sonnet-4-5"
+    assert load_coach_grounded_model() == "claude-sonnet-5-5"

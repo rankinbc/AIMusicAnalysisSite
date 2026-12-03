@@ -1,6 +1,6 @@
 ---
 version: 2.2.0
-model: claude-sonnet-4-5
+model: claude-sonnet-5-5
 # v2.0.0 — streamable two-section format (story 1.6). Prose tokens are
 # published live to the SSE relay; the trailing JSON section is buffered
 # and parsed at end-of-stream for evidence resolution.

@@ -1,6 +1,6 @@
 ---
 version: 1.0.0
-model: claude-sonnet-4-5
+model: claude-sonnet-5-5
 # v1.0.0 — coach opening brief (task G3): the coach's once-per-conversation
 # first turn. Same streamable two-section wire format as CoachGrounded.md —
 # frontmatter shape copied from ConciseStyle.md.

@@ -85,7 +85,7 @@ Tier routing lives in the BFF (`DispatchAnalysisAsync`): pro/credits -> `analysi
 `gateway.py` is the single Anthropic touchpoint (AR39). Public API: `complete()` / `complete_sync()` / `stream_complete_sync()` (streaming lives in `streaming.py`, used by the coach).
 
 - **Transports** — three, resolved from `LlmSettings` (`settings.py`, env-sourced):
-  1. SDK (`AsyncAnthropic`, `max_retries=0` — the gateway owns retries). Default model `claude-sonnet-4-5`, fallback `claude-haiku-4-5` (env-overridable). Client is built fresh per call because `complete_sync` runs each call under its own `asyncio.run` loop.
+  1. SDK (`AsyncAnthropic`, `max_retries=0` — the gateway owns retries). Default model `claude-sonnet-5-5`, fallback `claude-haiku-5-5` (env-overridable). Client is built fresh per call because `complete_sync` runs each call under its own `asyncio.run` loop.
   2. `USE_CLAUDE_CLI=1` (dev-only) — shells out to the local `claude` CLI (subscription auth) via `subprocess.run` in `asyncio.to_thread`, serialized process-wide by a `threading.Lock` (the CLI is not concurrency-safe). Token counts unavailable -> metered as 0, model label `claude-cli`. Takes precedence over `LLM_FAKE`.
   3. `LLM_FAKE=1` — canned replay from `fake.py`, zero network/spend; the docker dev stack default.
 - **Concurrency (AR6)** — per-event-loop semaphores: global pool (`llm_max_concurrency=5`) + coach sub-pool (`llm_coach_concurrency=2`). Coach acquires global-then-coach (weighted; coach can't starve verdicts).

@@ -20,7 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 logger = logging.getLogger(__name__)
 
-PRICE_TABLE_VERSION = "2026-10-01"
+PRICE_TABLE_VERSION = "2026-12-02"
 
 # Multipliers on the model's input rate for prompt-cache tokens (5-min TTL).
 CACHE_WRITE_MULTIPLIER = Decimal("1.25")
@@ -37,6 +37,9 @@ class ModelPrice:
 # "claude-sonnet-4-5-20250929") match by longest-prefix so the table need
 # not enumerate every snapshot id.
 MODEL_PRICES: dict[str, ModelPrice] = {
+    # 5.x families (2026-12: claude-sonnet-4-5 was retired 2026-11-30).
+    "claude-sonnet-5": ModelPrice(Decimal("2"),  Decimal("10")),
+    "claude-haiku-5":  ModelPrice(Decimal("0.10"), Decimal("0.50")),
     "claude-opus-4":   ModelPrice(Decimal("15"), Decimal("75")),
     "claude-sonnet-4": ModelPrice(Decimal("3"),  Decimal("15")),
     "claude-haiku-4":  ModelPrice(Decimal("1"),  Decimal("5")),

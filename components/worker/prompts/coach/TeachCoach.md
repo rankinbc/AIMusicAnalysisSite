@@ -1,6 +1,6 @@
 ---
 version: 1.0.0
-model: claude-sonnet-4-5
+model: claude-sonnet-5-5
 # v1.0.0 — teach-mode coach (story: teach-mode-coach). Same streamable
 # two-section wire format as CoachGrounded.md: prose tokens stream live, the
 # trailing JSON section is parsed at end-of-stream for evidence resolution.

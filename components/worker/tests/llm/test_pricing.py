@@ -41,3 +41,13 @@ def test_rounding_to_six_dp():
 
 def test_price_table_version_is_set():
     assert PRICE_TABLE_VERSION
+
+
+def test_current_5x_models_are_priced():
+    """The models the worker defaults to must never meter as $0."""
+    from app.llm.settings import LlmSettings
+    assert compute_cost_usd("claude-sonnet-5-5", 1_000_000, 1_000_000) == Decimal("12.000000")
+    assert compute_cost_usd("claude-haiku-5-5", 1_000_000, 1_000_000) == Decimal("0.600000")
+    fields = LlmSettings.model_fields
+    for name in ("llm_default_model", "llm_fallback_model"):
+        assert compute_cost_usd(fields[name].default, 1_000_000, 0) > 0
