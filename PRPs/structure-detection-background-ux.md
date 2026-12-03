@@ -21,12 +21,19 @@ survives reload, shows on other tabs, resolves to "all in"), calm Arrangement st
 `TimeLimitExceeded`, and the switch-off path (Phase 7 `unavailable`, one job row).
 
 Still open, which is why this file is not in `archive/`:
-- Post-deploy prod check (needs a push to `solo`).
 - A structure run that finishes: the 614 s track ran 16 min, then the Docker engine died
   (host short of memory; numbers in docs/runbook.md "Structure detection switch"). So
   "second run shows no `Downloading:`" and the `too_long` guard were not seen live (unit-tested).
 - Retry not exercised live (no specialist failed); covered by BFF + frontend tests.
 - Committed as `a7cb0be` (not pushed).
+
+Deployed 2026-12-02 (`8dfa3ed`, CI run 47017081856). Post-deploy prod check PASSED: one real
+upload (showcase account, job `0d65dffd`) finished in 4 min; Phase 7 `unavailable`, no error text,
+one job row for the version, failed-job count still 8; the report says "Structure mapping isn't
+available on this server".
+NOT seen in prod: the "Still analyzing — n of m specialists" notice, because no specialist ran —
+every prod LLM call fails 404 (`claude-sonnet-4-5` retired 2026-11-30). Separate problem, not
+caused by this PRP; recheck the notice in prod once the model id is fixed.
 
 Done 2026-12-02 with the owner's OK: prod data repair. 7 analyses (one more than planned) had
 Phase 7 `failed` with a server path in `arrangement_error`; all now `unavailable` with the
